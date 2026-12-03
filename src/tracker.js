@@ -375,6 +375,7 @@ function snapshotTrack() {
   if (DEMO) return;                                   // demo runs are never kept for crash recovery
   try {
     if (!["running", "paused", "auto"].includes(T.phase)) { localStorage.removeItem(TRACK_KEY); return; }
+    if (T.dist < 0.05 && trackElapsed() < 60e3) return;   // nothing worth recovering yet
     localStorage.setItem(TRACK_KEY, JSON.stringify({ v: 1, savedAt: T.savedAt, pts: T.pts.map(p => [p.lat, p.lng, p.t, p.alt]), dist: T.dist,
       movingMs: trackElapsed(), startWall: T.startWall, splits: T.splits, splitAtMs: T.splitAtMs, splitAtKm: T.splitAtKm }));
   } catch {}
@@ -383,7 +384,9 @@ function checkUnfinishedRun() {
   // Demo mode never offers recovery. In the claude.ai preview every run is a demo, so clear anything left from older versions.
   if (DEMO) { if (window.claude) try { localStorage.removeItem(TRACK_KEY); } catch {} return; }
   let s = null; try { s = JSON.parse(localStorage.getItem(TRACK_KEY) || "null"); } catch {}
-  if (!s || !s.pts || Date.now() - s.savedAt > 12 * 3600e3) { try { localStorage.removeItem(TRACK_KEY); } catch {} return; }
+  if (!s || !s.pts || Date.now() - s.savedAt > 12 * 3600e3 || (s.dist < 0.05 && s.movingMs < 60e3)) { try { localStorage.removeItem(TRACK_KEY); } catch {} return; }
+  // On the website, a snapshot written seconds ago means another tab or window is still recording it
+  if (!(window.RANative && window.RANative.isNative) && Date.now() - s.savedAt < 15e3) return;
   const card = $("#addCard"); card.replaceChildren(
     h("div", { class: "sheet__head" }, h("div", null, h("h2", null, "Unfinished run"), h("p", null, `${s.dist.toFixed(2)} km, ${fmtDur(Math.round(s.movingMs / 1000))}, started ${new Date(s.startWall).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}`))),
     h("div", { class: "choice" },
