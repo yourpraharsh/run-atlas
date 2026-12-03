@@ -73,7 +73,8 @@ Only list places you are confident exist. Give the coordinates of the place itse
 async function signedInUser(req: Request) {
   const auth = req.headers.get("authorization") || "";
   if (!/^Bearer\s+\S+/.test(auth)) return null;
-  const r = await fetch(`${env("SUPABASE_URL")}/auth/v1/user`, { headers: { authorization: auth, apikey: env("SUPABASE_ANON_KEY") } });
+  const apikey = req.headers.get("apikey") || env("SUPABASE_ANON_KEY");
+  const r = await fetch(`${env("SUPABASE_URL")}/auth/v1/user`, { headers: { authorization: auth, apikey } });
   if (!r.ok) return null;
   const u = await r.json();
   return u && u.id ? { id: u.id as string } : null;
@@ -83,7 +84,8 @@ async function underLimit(userId: string) {
   if (!service) return true;
   const r = await fetch(`${env("SUPABASE_URL")}/rest/v1/rpc/bump_ai_usage`, {
     method: "POST",
-    headers: { "content-type": "application/json", apikey: service, authorization: `Bearer ${service}` },
+    headers: service.startsWith("sb_") ? { "content-type": "application/json", apikey: service }
+      : { "content-type": "application/json", apikey: service, authorization: `Bearer ${service}` },
     body: JSON.stringify({ uid: userId, max_per_day: parseInt(env("AI_DAILY_LIMIT") || "40", 10) }),
   });
   if (!r.ok) return true;                                   // don't block people if the counter is down
