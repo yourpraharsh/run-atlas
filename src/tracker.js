@@ -395,7 +395,7 @@ function checkUnfinishedRun() {
     h("div", { class: "choice" },
       h("button", { class: "choice__btn choice__btn--go", onclick: () => { restoreRun(s); closeSheet("#addSheet"); } }, h("span", { class: "choice__ic", html: ICON_PLAY }), h("div", null, h("b", null, "Keep running"), h("span", null, "Carry on recording from where it stopped."))),
       h("button", { class: "choice__btn", onclick: () => { restoreRun(s, true); } }, h("span", { class: "choice__ic", html: ICON_FLAG }), h("div", null, h("b", null, "Save it"), h("span", null, "Finish it now and save what was recorded.")))),
-    h("button", { class: "rs-discard", onclick: () => { try { localStorage.removeItem(TRACK_KEY); } catch {} closeSheet("#addSheet"); } }, "Discard it"));
+    h("button", { class: "btn sum-discard", onclick: () => { try { localStorage.removeItem(TRACK_KEY); } catch {} closeSheet("#addSheet"); } }, h("span", { class: "btn__ic", html: ICON_TRASH }), "Discard it"));
   openSheet("#addSheet");
 }
 function restoreRun(s, finishNow) {

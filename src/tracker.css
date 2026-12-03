@@ -244,3 +244,6 @@
 .sum-discard { width: 100%; max-width: none; margin-top: 10px; background: #1E2D47; color: #FF8A80; border: 0; }
 .sheet__head--back { justify-content: flex-start; }
 .sheet__head--back > div { flex: 1; min-width: 0; }
+.btn--sm { height: 36px; padding: 0 14px; font-size: 16px; border-radius: 10px; vertical-align: middle; }
+.btn--wide { width: 100%; max-width: none; }
+.notice .btn--sm, .tracestatus .btn--sm { margin-left: 6px; }

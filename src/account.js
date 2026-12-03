@@ -67,7 +67,7 @@ const ACCOUNT = {
             h("button", { type: "button", "aria-pressed": String(mode === "in"), onclick: () => { mode = "in"; render(); } }, "Sign in"),
             h("button", { type: "button", "aria-pressed": String(mode === "up"), onclick: () => { mode = "up"; render(); } }, "Create account")),
           form,
-          mode === "in" ? h("button", { class: "linkbtn", type: "button", style: "margin-top:14px", onclick: async () => {
+          mode === "in" ? h("button", { class: "btn btn--quiet btn--wide", type: "button", style: "margin-top:12px", onclick: async () => {
             const em = email.value.trim(); if (!/^\S+@\S+\.\S+$/.test(em)) return render("Enter your email first, then tap Forgot password.", true);
             const { error } = await this.sb.auth.resetPasswordForEmail(em);
             render(error ? "Couldn't send the reset email. Try again." : `A password reset link is on its way to ${em}.`, !!error);
@@ -558,7 +558,7 @@ async function openLinkPicker(item) {
   if (!ranked.length) list.append(h("p", { class: "locmsg" }, "You haven't added any runs yet."));
   card.append(list,
     h("button", { class: "btn btn--quiet", style: "max-width:none;margin-top:12px", onclick: () => { closeSheet("#addSheet"); startAdd(); } }, "Add my run first"),
-    h("button", { class: "linkbtn", style: "display:block;margin-top:8px", onclick: () => pick(null) }, "I didn't record it, just add them as a friend"));
+    h("button", { class: "btn btn--quiet btn--wide", style: "margin-top:10px", onclick: () => pick(null) }, "I didn't record it, just add them as a friend"));
 }
 
 /* --- add a friend (to a run, to the finish screen, or just as a friend) --- */
