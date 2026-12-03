@@ -577,8 +577,7 @@ button { cursor: pointer; }
 
 <section class="citypanel" id="cityPanel" hidden aria-label="Runs in this place">
   <header>
-    <div class="sheet__nav"><span></span><button class="btn btn--quiet btn--sm" id="showAll" hidden>Show all</button></div>
-    <h3 id="listTitle"></h3>
+    <div class="cp-head"><h3 id="listTitle"></h3><button class="btn btn--quiet btn--sm" id="showAll" hidden>Show all</button><button class="iconbtn" id="cityClose" aria-label="Close and go back to the globe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
   </header>
   <ul class="runlist" id="runList"></ul>
 </section>
@@ -1392,6 +1391,11 @@ function layout() {
     }
     return;
   }
+  if (state.mode === "city" && V.W >= 760) {
+    V.left = 432; V.top = 16; V.bottom = V.H - 16;
+    V.cx = V.left + (V.W - V.left) / 2; V.cy = V.H / 2; V.availW = V.W - V.left - 16; V.availH = V.H - 32;
+    return;
+  }
   const top = (state.mode === "city" ? $("#topCity") : $("#topWorld")).getBoundingClientRect().bottom;
   const bottomEl = state.mode === "city" ? $("#cityPanel") : $("#bottomWorld");
   const bottom = bottomEl.hidden ? V.H : bottomEl.getBoundingClientRect().top;
@@ -1443,8 +1447,8 @@ function drawInner() {
   drawRoutes();
   if (state.mode !== "globe" && scale > 4000) drawScaleBar();
   if (streetBoxes || tiles) {
-    const top = V.chromeY != null && !state.adjust;
-    const txt = tiles ? (top ? "© Esri © OpenStreetMap" : "© Esri, HERE, Garmin, © OpenStreetMap contributors") : top ? "© OpenStreetMap" : "Streets © OpenStreetMap contributors", ay = top ? V.chromeY + 10 : V.bottom - 10;
+    const narrow = V.W - V.left < 520;
+    const txt = tiles ? (narrow ? "© Esri © OpenStreetMap" : "© Esri, HERE, Garmin, © OpenStreetMap contributors") : narrow ? "© OpenStreetMap" : "Streets © OpenStreetMap contributors", ay = mapBottom();
     ctx.font = '500 11px "Barlow", sans-serif'; ctx.textAlign = "right"; ctx.textBaseline = "bottom";
     ctx.lineWidth = 3; ctx.strokeStyle = C.land; ctx.strokeText(txt, V.W - 12, ay);
     ctx.fillStyle = C.label; ctx.fillText(txt, V.W - 12, ay);
@@ -1498,16 +1502,21 @@ function drawCityLabels(taken) {
   }
 }
 
+// Bottom-right corner of the visible map, above whatever panel covers the bottom
+function mapBottom() {
+  if (state.mode === "run" && V.W < 760 && !state.adjust) return V.bottom - 46;
+  return V.bottom - 10;
+}
 function drawScaleBar() {
   const pxPerKm = V.scale / 6371;
   let km = 0.1;
   for (const k of [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100]) { km = k; if (k * pxPerKm >= 60) break; }
-  const top = V.chromeY != null && !state.adjust;
-  const len = km * pxPerKm, x = top ? 82 : V.left + 18, y = top ? V.chromeY + 6 : V.bottom - 20;
+  ctx.font = '600 13px "Barlow", sans-serif';
+  const label = km < 1 ? `${km * 1000} m` : `${km} km`;
+  const len = km * pxPerKm, x = V.W - 14 - ctx.measureText(label).width - 8 - len, y = mapBottom() - 20;
   ctx.strokeStyle = C.label; ctx.lineWidth = 2; ctx.beginPath();
   ctx.moveTo(x, y - 5); ctx.lineTo(x, y); ctx.lineTo(x + len, y); ctx.lineTo(x + len, y - 5); ctx.stroke();
-  ctx.font = '600 13px "Barlow", sans-serif'; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
-  const label = km < 1 ? `${km * 1000} m` : `${km} km`;
+  ctx.textAlign = "left"; ctx.textBaseline = "bottom";
   ctx.lineWidth = 3; ctx.strokeStyle = C.land; ctx.strokeText(label, x + len + 8, y + 4);
   ctx.fillStyle = C.label; ctx.fillText(label, x + len + 8, y + 4);
 }
@@ -2108,15 +2117,16 @@ function renderChoice() {
 ["#addWorld", "#addEmpty"].forEach(s => $(s).addEventListener("click", startAdd));
 $("#sampleEmpty").addEventListener("click", loadSamples);
 $("#showAll").addEventListener("click", () => { state.spotId = null; renderCity(); });
+$("#cityClose").addEventListener("click", goWorld);
 
 const ICON_BACK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
-// Sheet header: back and close buttons on their own row, the title below them
+// Sheet header: with a back button, the buttons get their own row above the title; with only a close button, it sits beside the title
 function sheetHead(title, sub, onBack, sheetId = "#addSheet") {
+  const close = h("button", { class: "iconbtn", "aria-label": "Close", onclick: () => closeSheet(sheetId), html: ICON_X });
+  const titles = h("div", { class: "sheet__titles" }, h("h2", { id: sheetId === "#addSheet" ? "addTitle" : null }, title), sub ? h("p", null, sub) : null);
+  if (!onBack) return h("div", { class: "sheet__head sheet__head--row" }, titles, close);
   return h("div", { class: "sheet__head sheet__head--stack" },
-    h("div", { class: "sheet__nav" },
-      onBack ? h("button", { class: "iconbtn", "aria-label": "Back", onclick: onBack, html: ICON_BACK }) : h("span"),
-      h("button", { class: "iconbtn", "aria-label": "Close", onclick: () => closeSheet(sheetId), html: ICON_X })),
-    h("div", { class: "sheet__titles" }, h("h2", { id: sheetId === "#addSheet" ? "addTitle" : null }, title), sub ? h("p", null, sub) : null));
+    h("div", { class: "sheet__nav" }, h("button", { class: "iconbtn", "aria-label": "Back", onclick: onBack, html: ICON_BACK }), close), titles);
 }
 function renderPick() {
   const card = $("#addCard"); card.replaceChildren();
