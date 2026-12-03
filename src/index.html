@@ -540,9 +540,15 @@ button { cursor: pointer; }
     <h1 class="brand">Run Atlas</h1>
     <div class="stats" id="stats"></div>
   </div>
-  <button class="iconbtn" id="menuBtn" aria-label="More options" aria-haspopup="true" aria-expanded="false">
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
-  </button>
+  <div class="topbtns">
+    <button class="iconbtn" id="idBtn" aria-label="Your ID and friends" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.3"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.3"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.3"/><path d="M14 14h2.6v2.6H14zM17.9 17.9h2.6v2.6h-2.6zM14 19.6v.9M19.6 14h.9"/></svg>
+      <span class="badge" hidden></span>
+    </button>
+    <button class="iconbtn" id="menuBtn" aria-label="More options" aria-haspopup="true" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+    </button>
+  </div>
 </header>
 
 <header class="topbar" id="topCity" hidden>
@@ -1324,6 +1330,9 @@ function cluster(runs, km) {
   }
   return groups;
 }
+// Your runs, plus the runs of friends you've ticked at the bottom of the globe
+function allRuns() { return FR.shown.size ? Store.runs.concat(FR.shownRuns()) : Store.runs; }
+function findRun(id) { return Store.runs.find(x => x.id === id) || FR.findRun(id); }
 const runSort = (a, b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt || 0) - (a.createdAt || 0);
 function buildPlaces(runs) {
   const located = runs.filter(r => num(r.lat) != null && num(r.lng) != null).slice().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
@@ -1505,14 +1514,25 @@ function drawScaleBar() {
 /* ---------- Markers ---------- */
 let markerEls = [];
 function clearMarkers() { $("#markers").replaceChildren(); markerEls = []; }
+function friendMarks(runs) {          // colours of friends with runs here; "only" when none of the runs are yours
+  const cols = [...new Set(runs.filter(r => r.friend).map(r => r.friend.color))];
+  if (!cols.length) return {};
+  return runs.every(r => r.friend) ? { only: cols[0], dots: cols.length > 1 ? cols : [] } : { dots: cols };
+}
+function friendAria(runs) {
+  const hs = [...new Set(runs.filter(r => r.friend).map(r => "@" + r.friend.handle))];
+  return hs.length ? `, including runs by ${hs.join(", ")}` : "";
+}
 function setMarkers(items) {           // items: {id, lat, lng, label, count, kind, onClick, selected, pop}
   clearMarkers();
   const host = $("#markers");
   for (const it of items) {
-    const b = h("button", { class: `pin pin--${it.kind}${it.selected ? " is-selected" : ""}${it.pop ? " pop" : ""}`, "aria-label": it.aria, onclick: it.onClick });
+    const b = h("button", { class: `pin pin--${it.kind}${it.selected ? " is-selected" : ""}${it.pop ? " pop" : ""}${it.only ? " pin--friend" : ""}`, "aria-label": it.aria, onclick: it.onClick,
+      style: it.only ? `--fc:${it.only}` : null });
     const m = { el: b, lat: it.lat, lng: it.lng, count: it.count, size: it.kind === "place" ? 44 : 40, lw: 0, kind: it.kind, place: it.place || null, name: it.label, aria: it.aria, groupKey: "" };
     if (it.kind === "place") b.addEventListener("click", () => (m.group && m.group.length > 1) ? fitPlaces(m.group.map(g => g.place)) : goPlace(m.place.id));
     b.append(h("span", { class: "pin__shoe", html: SHOE }));
+    if (it.dots && it.dots.length) b.append(h("span", { class: "pin__friends" }, ...it.dots.slice(0, 3).map(c => h("i", { style: `background:${c}` }))));
     if (it.kind === "spot" && it.count > 1) b.append(h("span", { class: "pin__count" }, it.count));
     const lab = h("span", { class: "pin__label" }, it.label);
     if (it.kind === "place") lab.append(h("span", null, it.count));
@@ -1825,7 +1845,8 @@ function renderStats() {
   if (tKm) add(fmtPace(tSec / tKm), "avg pace /km", "avg");
   if (paced.length) add(fmtPace(Math.min(...paced)), "best pace /km", "best");
   add(runs.length, runs.length === 1 ? "run" : "runs");
-  add(state.places.length, state.places.length === 1 ? "place" : "places");
+  const myPlaces = state.places.filter(p => p.runs.some(r => !r.friend)).length;
+  add(myPlaces, myPlaces === 1 ? "place" : "places");
   if (countries) add(countries, countries === 1 ? "country" : "countries");
 }
 function renderWorld() {
@@ -1833,7 +1854,8 @@ function renderWorld() {
   $("#empty").hidden = has; $("#addRow").hidden = !has;
   $("#sampleEmpty").hidden = Store.kind === "cloud";
   const chips = $("#chips"); chips.replaceChildren(); chips.hidden = !has;
-  for (const p of state.places) {
+  if (FR.mode() !== "off") friendChips(chips);          // friends: tap to show their runs on the map
+  else for (const p of state.places) {
     chips.append(h("button", { class: "chip", onclick: () => goPlace(p.id), "aria-label": `${p.name}, ${p.runs.length} runs` },
       h("span", { class: "dot", html: SHOE }), p.name, h("i", null, p.runs.length)));
   }
@@ -1842,8 +1864,8 @@ function renderWorld() {
     const popPlace = state.popRunId ? state.places.find(p => p.runs.some(r => r.id === state.popRunId)) : null;
     setMarkers(state.places.map(p => ({
       kind: "place", id: p.id, place: p, lat: p.lat, lng: p.lng, label: p.name, count: p.runs.length,
-      aria: `${p.name}, ${p.runs.length} ${p.runs.length === 1 ? "run" : "runs"}. Zoom in`,
-      pop: popPlace === p
+      aria: `${p.name}, ${p.runs.length} ${p.runs.length === 1 ? "run" : "runs"}${friendAria(p.runs)}. Zoom in`,
+      pop: popPlace === p, ...friendMarks(p.runs)
     })));
   }
 }
@@ -1853,11 +1875,12 @@ function renderCity() {
   state.spots = buildSpots(place);
   if (state.spotId && !state.spots.some(s => s.id === state.spotId)) state.spotId = null;
   $("#cityName").textContent = place.country && norm(place.country) !== norm(place.name) ? `${place.name}, ${place.country}` : place.name;
-  $("#citySub").textContent = `${place.runs.length} ${place.runs.length === 1 ? "run" : "runs"}, ${fmtKm(place.km)} km`;
+  const mineN = place.runs.filter(r => !r.friend).length, theirN = place.runs.length - mineN;
+  $("#citySub").textContent = theirN ? `${mineN} ${mineN === 1 ? "run" : "runs"} by you, ${theirN} by friends` : `${place.runs.length} ${place.runs.length === 1 ? "run" : "runs"}, ${fmtKm(place.km)} km`;
   setMarkers(state.spots.map(s => ({
     kind: "spot", id: s.id, lat: s.lat, lng: s.lng, label: s.name, count: s.runs.length,
     selected: s.id === state.spotId, pop: s.runs.some(r => r.id === state.popRunId),
-    aria: `${s.name}, ${s.runs.length} ${s.runs.length === 1 ? "run" : "runs"}`,
+    aria: `${s.name}, ${s.runs.length} ${s.runs.length === 1 ? "run" : "runs"}${friendAria(s.runs)}`, ...friendMarks(s.runs),
     onClick: () => { state.spotId = state.spotId === s.id ? null : s.id; renderCity(); }
   })));
   const spot = state.spots.find(s => s.id === state.spotId);
@@ -1867,7 +1890,8 @@ function renderCity() {
   const list = $("#runList"); list.replaceChildren();
   for (const r of runs) {
     const metaBits = [fmtDate(r.date), r.place && r.place !== place.name ? r.place : null, r.sample ? "Sample" : null].filter(Boolean);
-    list.append(h("li", null, h("button", { class: "runrow", onclick: () => openRun(r.id) },
+    if (r.friend) metaBits.unshift("@" + r.friend.handle);
+    list.append(h("li", null, h("button", { class: "runrow" + (r.friend ? " runrow--friend" : ""), style: r.friend ? `--fc:${r.friend.color}` : null, onclick: () => openRun(r.id) },
       h("span", { class: "km" }, fmtKm(r.distanceKm), h("small", null, " km")),
       h("span", { class: "pace" }, r.paceSec ? `${fmtPace(r.paceSec)} /km` : ""),
       h("span", { class: "meta" }, metaBits.join(", ") || "No date"))));
@@ -1906,9 +1930,9 @@ async function goWorld() {
   scheduleSpin();
 }
 Store.on(() => {
-  state.places = buildPlaces(Store.runs);
+  state.places = buildPlaces(allRuns());
   if (state.mode === "run") {
-    const r = Store.runs.find(x => x.id === state.runId);
+    const r = findRun(state.runId);
     if (!r) { closeRun(); return; }
     renderWorld(); renderRunPanel(r); draw(); return;
   }
@@ -1946,6 +1970,7 @@ $("#menuBtn").addEventListener("click", () => {
   m.querySelector("button").focus();
 });
 document.addEventListener("click", e => { if (!$("#menu").hidden && !e.target.closest("#menu, #menuBtn")) closeMenu(); });
+$("#idBtn").addEventListener("click", () => { document.getElementById("frBanner")?.remove(); openIdSheet(); });
 
 /* ---------- Sample runs ---------- */
 const SAMPLE_SPOTS = [
@@ -2021,7 +2046,7 @@ document.addEventListener("keydown", e => {
   else if (!$("#menu").hidden) closeMenu();
 });
 function startAdd() {
-  Object.assign(add, { files: [], ai: null, loc: null, editing: null, error: null, notice: null, canRetry: false, tracked: null });
+  Object.assign(add, { files: [], ai: null, loc: null, editing: null, error: null, notice: null, canRetry: false, tracked: null, crew: [], visibility: "public" });
   renderChoice(); openSheet("#addSheet");
 }
 const ICON_TRACK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="currentColor"/><circle cx="12" cy="12" r="8"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/></svg>';
@@ -2342,6 +2367,7 @@ async function saveRun(form, err, btn) {
     lat: add.loc.lat, lng: add.loc.lng
   });
   if (!e) {
+    run.visibility = add.visibility === "private" ? "private" : "public";
     run.app = a.app || null; run.splits = a.splits || []; run.sample = false;
     run.minHr = a.minHr || null; run.hrSeries = a.hrSeries || []; run.hrZones = a.hrZones || [];
     run.elapsedSec = a.elapsedSec || null; run.avgPower = a.avgPower || null;
@@ -2376,6 +2402,8 @@ async function saveRun(form, err, btn) {
   if (e) { toast("Changes saved."); if (state.mode !== "run") openRun(run.id); return; }
   state.popRunId = run.id;
   toast("Run saved.");
+  const crew = (add.crew || []).splice(0);
+  if (crew.length) tagMany(run, crew);
   await waitForRun(run.id);
   const place = state.places.find(p => p.runs.some(r => r.id === run.id));
   if (!place) return;
@@ -2643,14 +2671,21 @@ function drawRoutes() {
     for (const r of place.runs) {
       if (!r.route) continue;
       const pts = screenPts(r.route); if (!pts) continue;
-      ctx.globalAlpha = sel ? (sel.has(r.id) ? 0.85 : 0.18) : 0.55;
-      ctx.strokeStyle = C.ink; ctx.lineWidth = 3; strokePts(pts);
+      ctx.globalAlpha = sel ? (sel.has(r.id) ? 0.85 : 0.18) : r.friend ? 0.8 : 0.55;
+      ctx.strokeStyle = r.friend ? r.friend.color : C.ink; ctx.lineWidth = 3;
+      if (r.friend) ctx.setLineDash([2, 7]);
+      strokePts(pts); ctx.setLineDash([]);
     }
     ctx.globalAlpha = 1;
     return;
   }
   if (state.mode !== "run") return;
-  const r = Store.runs.find(x => x.id === state.runId); if (!r) return;
+  const r = findRun(state.runId); if (!r) return;
+  const fr = state.friendRoutes && state.friendRoutes.runId === r.id ? state.friendRoutes.items : [];
+  for (const it of fr) {             // friends on this run: dotted lines in their colour
+    const q = screenPts(it.route); if (!q || q.length < 2) continue;
+    ctx.setLineDash([1, 9]); ctx.lineWidth = 5; ctx.strokeStyle = it.color; ctx.globalAlpha = 0.95; strokePts(q); ctx.setLineDash([]); ctx.globalAlpha = 1;
+  }
   const route = state.adjust ? state.adjust.route : r.route; if (!route) return;
   if (state.adjust || state.overlay) drawOverlay(r, route, state.adjust ? 0.6 : 0.9);
   const pts = screenPts(route); if (!pts || pts.length < 2) return;
@@ -2667,7 +2702,7 @@ function drawRoutes() {
       ctx.strokeStyle = slow === fast ? paceColor(0) : paceColor((sp.paceSec - fast) / (slow - fast));
       ctx.beginPath(); ctx.moveTo(pts[i - 1][0], pts[i - 1][1]); ctx.lineTo(pts[i][0], pts[i][1]); ctx.stroke();
     }
-  } else { ctx.strokeStyle = "#D4F03A"; ctx.lineWidth = 5; strokePts(pts); }
+  } else { ctx.strokeStyle = r.friend ? r.friend.color : "#D4F03A"; ctx.lineWidth = 5; strokePts(pts); }
   const dot = (q, fill, dx) => { ctx.beginPath(); ctx.arc(q[0] + dx, q[1], 8, 0, 7); ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = "#fff"; ctx.stroke(); };
   const end = pts[pts.length - 1], start = pts[0], close = Math.hypot(end[0] - start[0], end[1] - start[1]) < 12;
   dot(end, "#FF453A", close ? -6 : 0); dot(start, "#30D158", 0);
@@ -2690,8 +2725,8 @@ function runCamera(r) {
   return { rot: [-r.lng, -r.lat], scale: Math.min(V.availW, V.availH) / spanKm * 6371 };
 }
 async function openRun(id) {
-  const r = Store.runs.find(x => x.id === id); if (!r) return;
-  state.lastOpenId = id; state.runId = id;
+  const r = findRun(id); if (!r) return;
+  state.lastOpenId = id; state.runId = id; state.friendRoutes = null;
   const place = state.places.find(p => p.runs.some(x => x.id === id));
   if (place) { state.placeId = place.id; state.placeAt = [place.lat, place.lng]; }
   stopSpin();
@@ -2727,7 +2762,9 @@ function fmtClock(hhmm, addSec) {
 }
 function renderRunPanel(r) {
   const box = $("#rpInner"); box.replaceChildren();
+  if (r.friend) r = { ...r, hasImage: false, shots: 0 };          // a friend's run: their screenshots stay private
   const where = uniqJoin([r.place, r.city]) || "Pinned run";
+  if (r.friend) box.append(h("div", { class: "fr-owner" }, avatar(r.friend, 30), h("span", null, h("b", null, "@" + r.friend.handle), "'s run")));
   box.append(h("div", { class: "rp-loc" }, h("span", { html: ICON_LOC }), where));
   box.append(h("h2", { class: "rp-title", id: "rpTitle" }, r.title || "Outdoor Run"));
   box.append(h("p", { class: "rp-dist" }, fmtKm(r.distanceKm), h("small", null, "KM")));
@@ -2760,6 +2797,11 @@ function renderRunPanel(r) {
   stat("Elapsed time", r.elapsedSec ? fmtDur(r.elapsedSec) : null, null, "#FFD84D");
   stat("Avg power", r.avgPower ? Math.round(r.avgPower) : null, "W", "#D4F03A");
   box.append(h("div", { class: "rp-card" }, grid));
+  if (!r.friend) box.append(h("h3", { class: "rp-h" }, "Friends on this run"), friendsSection(r));
+  else {
+    const mine = FR.bestMatch(r, Store.runs.filter(x => !x.sample));
+    if (mine) box.append(h("h3", { class: "rp-h" }, "You on this run"), compareCard(mine, { p: r.friend, run: r, noRemove: true }));
+  }
   const hrCard = heartRateCard(r);
   if (hrCard) box.append(h("h3", { class: "rp-h" }, "Heart rate"), hrCard);
 
@@ -2791,7 +2833,9 @@ function renderRunPanel(r) {
   const note = r.route && r.route.source === "gps" ? "Recorded live with your phone's GPS." : r.route
     ? (r.route.source === "sample" ? "Route drawn from the park's outline on the map." : r.route.source === "adjusted" ? "Route traced from your screenshot and lined up by you." : "Route traced from the line on your screenshot and sized to your distance. Use Show screenshot map and Edit route to put it on the right streets.")
     : r.recorded ? "Recorded live with your phone's GPS." : r.hasImage ? "This route is only on your screenshot so far. Trace it to draw it on the map." : "This run has no route, so it's shown at its pin.";
-  box.append(h("p", { class: "rp-note" }, note));
+  box.append(h("p", { class: "rp-note" }, r.friend ? (r.route ? `@${r.friend.handle}'s route, shown in their colour.` : `@${r.friend.handle} didn't add a route for this run.`) : note));
+  if (r.friend) return;
+  if (FR.mode() !== "off" && !r.sample) box.append(h("h3", { class: "rp-h" }, "Who can see this run"), visibilityRow(r));
 
   const actions = h("div", { class: "rp-actions" });
   if (r.route && r.route.img && r.hasImage) {
@@ -3060,7 +3104,7 @@ window.RA = { state, V, Store, draw, T, parts: () => {
   await ACCOUNT.start();
   await Promise.all([Store.init(), AI.init()]);
   await backfillSampleRoutes();
-  state.places = buildPlaces(Store.runs);
+  state.places = buildPlaces(allRuns());
   renderWorld(); layout(); V.scale = V.base;
   if (state.places[0]) V.rot = [-state.places[0].lng, Math.max(-40, Math.min(40, -state.places[0].lat)) - 8, 0];
   draw();
@@ -3068,6 +3112,8 @@ window.RA = { state, V, Store, draw, T, parts: () => {
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { for (const m of markerEls) m.lw = 0; positionMarkers(); });
   scheduleSpin();
   checkUnfinishedRun();
+  FR.init();
+  window.__ra = { state, Store, FR, add, T, openRun, closeRun, goPlace, goWorld, renderSummary, openSheet, closeSheet };   // used by automated tests
 })();
 }
 (function bootstrap() {

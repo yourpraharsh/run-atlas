@@ -102,3 +102,40 @@ grant execute on function are_friends(uuid, uuid) to authenticated;
 -- Only the server function counts screenshot reads
 grant all on ai_usage to service_role;
 grant execute on function bump_ai_usage(uuid, int) to service_role;
+
+-- Friends on a run, and public or private runs (added December 2026). Safe to run again.
+alter table runs add column if not exists visibility text not null default 'public' check (visibility in ('public', 'private'));
+alter table run_participants add column if not exists tagged_by uuid references profiles on delete cascade default auth.uid();
+alter table run_participants add column if not exists info jsonb;
+
+-- True when a run is shared with someone through "friends on this run", even if it's private
+create or replace function run_shared_with(rid text, uid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from run_participants p
+    where (p.run_id = rid and p.user_id = uid) or (p.linked_run_id = rid and (p.tagged_by = uid or p.user_id = uid)));
+$$;
+revoke execute on function run_shared_with(text, uuid) from public, anon;
+grant execute on function run_shared_with(text, uuid) to authenticated;
+
+-- Friends see your public runs; private runs only by the friends you added to them
+drop policy if exists "my runs and friends' runs" on runs;
+create policy "my runs and friends' runs" on runs for select to authenticated using (
+  user_id = auth.uid() or (are_friends(user_id, auth.uid()) and (visibility = 'public' or run_shared_with(id, auth.uid()))));
+
+-- Add someone to your run once you've sent them a friend request (or they're already a friend)
+drop policy if exists "tag friends on my runs" on run_participants;
+create policy "tag friends on my runs" on run_participants for insert to authenticated with check (
+  tagged_by = auth.uid() and user_id <> auth.uid()
+  and exists (select 1 from runs where runs.id = run_id and runs.user_id = auth.uid())
+  and exists (select 1 from friendships f where (f.requester = auth.uid() and f.addressee = run_participants.user_id)
+                                          or (f.addressee = auth.uid() and f.requester = run_participants.user_id))
+  and (linked_run_id is null or exists (select 1 from runs r2 where r2.id = linked_run_id and r2.user_id = run_participants.user_id)));
+drop policy if exists "edit tags on my runs" on run_participants;
+create policy "edit tags on my runs" on run_participants for update to authenticated
+  using (exists (select 1 from runs where runs.id = run_id and runs.user_id = auth.uid()))
+  with check (tagged_by = auth.uid() and (linked_run_id is null or exists (select 1 from runs r2 where r2.id = linked_run_id and r2.user_id = run_participants.user_id)));
+-- The friend you added picks their own run for it (or says they weren't there)
+drop policy if exists "answer my tag" on run_participants;
+create policy "answer my tag" on run_participants for update to authenticated using (user_id = auth.uid())
+  with check (user_id = auth.uid() and (linked_run_id is null or exists (select 1 from runs r2 where r2.id = linked_run_id and r2.user_id = auth.uid())));
+grant update on run_participants to authenticated;

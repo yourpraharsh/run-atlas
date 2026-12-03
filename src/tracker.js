@@ -473,12 +473,33 @@ function finishTracking() {
   add.loc = { place, city, country, lat: center[0], lng: center[1], source: "gps", kind: "gps" };
   state.mode = "globe"; showChrome(); layout(); renderWorld();
   // Summary first, then the save form
-  const card = $("#addCard");
+  T.sum = { durationSec, where: [place, city].filter(Boolean).join(", ") };
+  add.crew = []; add.visibility = "public";
+  renderSummary();
+  openSheet("#addSheet");
+}
+function renderSummary() {
+  const { durationSec, where } = T.sum, card = $("#addCard");
   const sp = T.splits, fastest = sp.length ? Math.min(...sp.map(s => s.paceSec)) : 0, slowest = sp.length ? Math.max(...sp.map(s => s.paceSec)) : 0;
   const bars = h("div", { class: "sumsplits", "aria-label": "Pace for each kilometre" });
   for (const s of sp) bars.append(h("i", { class: s.paceSec === fastest ? "best" : "", title: `KM ${s.km}: ${fmtPace(s.paceSec)}`, style: `height:${slowest === fastest ? 100 : 30 + 70 * (slowest - s.paceSec) / (slowest - fastest)}%` }));
+  const social = FR.mode() !== "off";
+  const crew = add.crew || [], pub = add.visibility !== "private";
+  const friendsBox = social ? h("div", { class: "sumfriends" },
+    h("p", { class: "sum-h" }, "Ran with friends?"),
+    crew.length ? h("div", { class: "fr-quick" }, ...crew.map(p => h("span", { class: "fr-pill is-on" }, avatar(p, 26), "@" + p.handle,
+      h("button", { class: "fr-pill__x", "aria-label": `Remove @${p.handle}`, html: ICON_X, onclick: () => { add.crew = crew.filter(x => x !== p); renderSummary(); } })))) : null,
+    h("button", { class: "btn btn--quiet", style: "max-width:none", onclick: () => openFriendPicker({ pending: true }) },
+      h("span", { class: "btn__ic", html: ICON_PEOPLE }), crew.length ? "Add another friend" : "Add a friend to compare stats")) : null;
+  const visBox = social ? h("div", { class: "sumvis" },
+    h("p", { class: "sum-h" }, "Who can see this run?"),
+    h("div", { class: "vischoice", role: "radiogroup", "aria-label": "Who can see this run" },
+      h("button", { role: "radio", "aria-checked": String(pub), class: pub ? "is-on" : "", onclick: () => { add.visibility = "public"; renderSummary(); } },
+        h("span", { html: ICON_GLOBE }), h("b", null, "Public"), h("small", null, "Friends see it on their map")),
+      h("button", { role: "radio", "aria-checked": String(!pub), class: !pub ? "is-on" : "", onclick: () => { add.visibility = "private"; renderSummary(); } },
+        h("span", { html: ICON_PRIVATE }), h("b", null, "Private"), h("small", null, "Only you")))) : null;
   card.replaceChildren(
-    h("div", { class: "sheet__head" }, h("div", null, h("h2", null, "Run finished"), h("p", null, [place, city].filter(Boolean).join(", ") || "Nice work."))),
+    h("div", { class: "sheet__head" }, h("div", null, h("h2", null, "Run finished"), h("p", null, where || "Nice work."))),
     h("div", { class: "sumcard" },
       h("div", { class: "sumgrid" },
         h("div", null, h("b", { style: "color:#D4F03A" }, T.dist.toFixed(2)), h("span", null, "km")),
@@ -486,9 +507,9 @@ function finishTracking() {
         h("div", null, h("b", { style: "color:#FFD84D" }, fmtPace(durationSec / T.dist)), h("span", null, "avg /km"))),
       sp.length ? bars : null,
       sp.length ? h("p", { class: "locmsg", style: "margin-top:8px" }, `Fastest km: ${fmtPace(fastest)} (KM ${sp.find(s => s.paceSec === fastest).km})`) : null),
+    visBox, friendsBox,
     h("button", { class: "btn btn--primary", style: "max-width:none", onclick: () => renderReview() }, "Save run"),
-    h("button", { class: "rs-discard", onclick: () => { closeSheet("#addSheet"); T.phase = "off"; toast("Run discarded."); } }, "Discard"));
-  openSheet("#addSheet");
+    h("button", { class: "rs-discard", onclick: () => { closeSheet("#addSheet"); T.phase = "off"; add.crew = []; toast("Run discarded."); } }, "Discard"));
 }
 window.__trackFix = onFix;      // used by automated tests
 document.addEventListener("visibilitychange", () => { if (state.mode === "track" && ["running", "paused", "auto"].includes(T.phase) && document.visibilityState === "visible") DEV.keepAwake(true); });
