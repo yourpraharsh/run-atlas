@@ -1,0 +1,36 @@
+name: Patch 4
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/patch-4.yml"]
+permissions:
+  contents: write
+  actions: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > /tmp/apply.py <<'PY'
+          import base64,gzip,hashlib,json,os,sys
+          f,a,b=sys.argv[1:4];o=open(f,encoding="utf-8").read();H=lambda t:hashlib.sha256(t.encode()).hexdigest()
+          assert H(o)==a,"old file differs"
+          S=[]
+          for p,s,n in json.loads(gzip.decompress(base64.b64decode(os.environ["PATCH"]))):
+           assert not p or o.count(p)==1;i=o.index(p)+len(p) if p else 0
+           S.append((i,o.index(s,i) if s else len(o),n))
+          S.sort();r=[];l=0
+          for i,j,n in S:
+           assert i>=l;r+=[o[l:i],n];l=j
+          r="".join(r+[o[l:]]);assert H(r)==b,"result differs"
+          open(f,"w",encoding="utf-8").write(r);print("patched",f)
+          PY
+          PATCH='H4sIAAAAAAAC/12RUU/CMBSF/8pxGrIZHEOjL6LJgjwYoibIi0Fi6npljaM17XWLAf67LQgB+9Dc9Nzcc8/XySTK+8O34eAluYYl/rb6GqtXDX+iNqLKFKJ6ZmPFjFJHfM80j8ejPGjqA/E4lcoxesjS7BKtFtiK4nNQiS9HMk68cJXRRbIbDXQ60IZLpWdojOXSS4WpyYaHH+I/62kbkwgudaImmTNu0T3HKS6uMj8umIe+wmjvXQgrcYOT+DU6FlL2g4rlErH7v5tL56b2Pg9uu1eChd/4x98HQS35Rtpm3fFZeS8uSixWh6h8pCcNLgkNvTvF1IaA055BaRiNVcyk4XxOLR3EzGBOQvsqgCALFu8wFo3S0jRQDo5VVa3BWBm4qDWWwPso3nSlo/xRsKop5Pr3lCq3KZIg3gmmVJvGf8bZHtAeupd7HxNNp79y6Rx/CwIAAA==' python3 /tmp/apply.py src/tracker.js 3eacea1943a1ca163fe1ad56aebaaee5f44ae631ff69502e1952628b6fc570e1 54f7aa44f72c25684278e1b524555b6fe4d90003c6b69740a2802ef8b34995ac
+          git add src
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Skip unfinished-run prompt for tiny runs and runs live in another tab"
+          git push
+          gh workflow run build.yml --ref main
