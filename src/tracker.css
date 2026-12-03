@@ -242,8 +242,20 @@
 .rs-cancel { width: 100%; height: 64px; margin-top: 10px; border: 0; border-radius: 18px; background: #1E2D47; color: #F2F6FA; font: 700 26px/1 "Barlow Condensed", sans-serif; }
 .rs-scrim { position: fixed; inset: 0; z-index: 11; background: transparent; }
 .sum-discard { width: 100%; max-width: none; margin-top: 10px; background: #1E2D47; color: #FF8A80; border: 0; }
-.sheet__head--back { justify-content: flex-start; }
-.sheet__head--back > div { flex: 1; min-width: 0; }
 .btn--sm { height: 36px; padding: 0 14px; font-size: 16px; border-radius: 10px; vertical-align: middle; }
 .btn--wide { width: 100%; max-width: none; }
 .notice .btn--sm, .tracestatus .btn--sm { margin-left: 6px; }
+.sheet__head--stack { display: block; margin-bottom: 20px; }
+.sheet__nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; margin-bottom: 16px; }
+.sheet__titles h2 { margin: 0; }
+.sheet__titles p { margin: 6px 0 0; }
+#topCity { justify-content: center; }
+#topCity .placehead { width: 100%; max-width: 524px; }
+/* One look for every back and close button */
+.iconbtn { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); display: grid; place-items: center; flex: none; padding: 0; }
+.iconbtn svg { width: 22px; height: 22px; }
+.floatbtn { position: fixed; z-index: 8; top: calc(var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) + 14px); left: 16px; }
+.fr-x { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+.fr-x svg { width: 22px; height: 22px; }
+.scanner__nav { position: absolute; left: 16px; right: 16px; top: calc(env(safe-area-inset-top, 0px) + 14px); margin: 0; }
+.citypanel .sheet__nav:has(#showAll[hidden]) { display: none; }

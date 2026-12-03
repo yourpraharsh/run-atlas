@@ -184,8 +184,7 @@ const FR = {
   crewCache: new Map(),
   mode() {
     if (ACCOUNT.on && ACCOUNT.profile) return "cloud";
-    if (window.claude || (typeof DEMO !== "undefined" && DEMO)) return "demo";
-    return "off";
+    return "demo";                 // until accounts are switched on, everyone sees made-up friends
   },
   myHandle() { return this.mode() === "cloud" ? ACCOUNT.profile.handle : "you"; },
   link(handle) { return SITE_URL + "#friend=" + handle; },
@@ -451,7 +450,8 @@ async function openScanner(onId) {
   const close = () => { stopped = true; clearTimeout(timer); if (stream) stream.getTracks().forEach(t => t.stop()); ov.remove(); };
   const ov = h("div", { class: "scanner", role: "dialog", "aria-modal": "true", "aria-label": "Scan a friend's QR code" },
     video, h("div", { class: "scanner__frame", "aria-hidden": "true" }),
-    h("div", { class: "scanner__bar" }, note, h("button", { class: "btn btn--quiet", onclick: close }, "Cancel")));
+    h("div", { class: "sheet__nav scanner__nav" }, h("span"), h("button", { class: "iconbtn", "aria-label": "Close the scanner", onclick: close, html: ICON_X })),
+    h("div", { class: "scanner__bar" }, note));
   document.body.append(ov);
   try {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw 0;

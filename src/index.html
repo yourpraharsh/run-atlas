@@ -167,8 +167,9 @@ button { cursor: pointer; }
   font-weight: 600; font-size: 15px;
 }
 .back svg { width: 20px; height: 20px; }
-#topCity { background: linear-gradient(to bottom, color-mix(in srgb, var(--land) 94%, transparent) 62%, transparent); padding-bottom: 22px; }
-.placehead h2 { margin: 12px 0 2px; font: 700 30px/1.05 "Barlow Condensed", sans-serif; }
+#topCity { background: none; padding-bottom: 8px; pointer-events: none; }
+#topCity .placehead h2, #topCity .placehead p { text-shadow: 0 1px 2px rgba(0,0,0,.9), 0 0 14px rgba(5,11,20,.85); }
+.placehead h2 { margin: 0 0 2px; font: 700 30px/1.05 "Barlow Condensed", sans-serif; }
 .placehead p { margin: 0; color: var(--muted); font-size: 14px; }
 
 .menu {
@@ -236,7 +237,8 @@ button { cursor: pointer; }
   max-height: 42vh; display: flex; flex-direction: column;
   box-shadow: 0 -8px 24px rgba(10, 20, 35, .08);
 }
-.citypanel header { display: flex; align-items: center; justify-content: space-between; padding: 0 18px 8px; gap: 10px; }
+.citypanel header { display: block; padding: 4px 18px 14px; }
+.citypanel .sheet__nav { margin-bottom: 14px; }
 .citypanel h3 { margin: 0; font: 600 20px/1.15 "Barlow Condensed", sans-serif; }
 .linkbtn { border: 0; background: none; padding: 8px 0; font-weight: 600; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
 .runlist { list-style: none; margin: 0; padding: 0 8px; overflow-y: auto; }
@@ -384,7 +386,7 @@ button { cursor: pointer; }
 .pin__label { background: var(--surface); border-color: var(--line); }
 .pin__count { background: var(--ink); color: var(--surface); }
 .pin.is-selected .pin__shoe { background: var(--ink); color: var(--surface); }
-#topCity { background: linear-gradient(to bottom, rgba(5, 11, 20, .92) 55%, rgba(5, 11, 20, 0)); }
+#topCity { background: none; }
 .placehead h2 { font-size: 38px; font-weight: 800; }
 .citypanel {
   background: var(--surface); border: 0; border-radius: 26px 26px 0 0;
@@ -517,7 +519,7 @@ button { cursor: pointer; }
 .adjustbar .rp-btn { flex: 1 1 0; height: 44px; }
 @media (min-width: 760px) {
   .runpanel { left: 16px; right: auto; top: 16px; bottom: 16px; width: 400px; height: auto; border-radius: 24px; background: var(--rp-bg); padding: 90px 22px 26px; }
-  .roundbtn { left: 34px; top: 32px; }
+  .roundbtn, .floatbtn { left: 34px; top: 32px; }
 }
 
 @media (min-width: 760px) {
@@ -553,13 +555,9 @@ button { cursor: pointer; }
 
 <header class="topbar" id="topCity" hidden>
   <div class="placehead">
-    <button class="back" id="backWorld"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>World</button>
     <h2 id="cityName"></h2>
     <p id="citySub"></p>
   </div>
-  <button class="iconbtn" id="addCity" aria-label="Add a run">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-  </button>
 </header>
 
 <div class="menu" id="menu" hidden role="menu"></div>
@@ -578,11 +576,14 @@ button { cursor: pointer; }
 </footer>
 
 <section class="citypanel" id="cityPanel" hidden aria-label="Runs in this place">
-  <header><h3 id="listTitle"></h3><button class="btn btn--quiet btn--sm" id="showAll" hidden>Show all</button></header>
+  <header>
+    <div class="sheet__nav"><span></span><button class="btn btn--quiet btn--sm" id="showAll" hidden>Show all</button></div>
+    <h3 id="listTitle"></h3>
+  </header>
   <ul class="runlist" id="runList"></ul>
 </section>
 
-<button class="roundbtn" id="runBack" hidden aria-label="Back to the place"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+<button class="iconbtn floatbtn" id="runBack" hidden aria-label="Back to the place"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
 <section class="runpanel" id="runPanel" hidden aria-labelledby="rpTitle"><div class="inner" id="rpInner"></div></section>
 <div class="adjustbar" id="adjustBar" hidden>
   <div class="seg" role="group" aria-label="What to edit">
@@ -642,7 +643,7 @@ appStarted = true;
 /* ================= Icons ================= */
 const SHOE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2.4 15.3c0-.9.6-1.7 1.5-2l4.7-1.6 1.7-4.2c.2-.5.8-.8 1.3-.5l2.2 1c.4.2.9.2 1.3 0l.7-.4c.5-.3 1.1 0 1.3.5l1.2 2.9c.4.9 1.2 1.6 2.2 1.8l.8.2c1 .2 1.8 1.1 1.8 2.2v.9c0 .8-.6 1.4-1.4 1.4H3.8c-.8 0-1.4-.6-1.4-1.4v-.8z"/><path d="M3 16.2h18.6M10.7 9.6l1.7.8M10 11.3l1.8.8" stroke="var(--volt)" stroke-width="1.2" stroke-linecap="round" fill="none"/></svg>';
 const ICON_UPLOAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="3"/><path d="M12 15V8M9 10.5 12 7.5l3 3"/></svg>';
-const ICON_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+const ICON_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>';
 
 /* ================= Small helpers ================= */
 const $ = (s, r = document) => r.querySelector(s);
@@ -1530,7 +1531,7 @@ function setMarkers(items) {           // items: {id, lat, lng, label, count, ki
     const b = h("button", { class: `pin pin--${it.kind}${it.selected ? " is-selected" : ""}${it.pop ? " pop" : ""}${it.only ? " pin--friend" : ""}`, "aria-label": it.aria, onclick: it.onClick,
       style: it.only ? `--fc:${it.only}` : null });
     const m = { el: b, lat: it.lat, lng: it.lng, count: it.count, size: it.kind === "place" ? 44 : 40, lw: 0, kind: it.kind, place: it.place || null, name: it.label, aria: it.aria, groupKey: "",
-      owner: it.owner || "me", dx: it.slot ? 30 * it.slot : 0, dy: it.slot ? -16 : 0 };     // friends' pins sit just beside yours
+      owner: it.owner || "me", dx: it.slot ? (it.kind === "spot" ? 40 : 30) * it.slot : 0, dy: it.slot ? (it.kind === "spot" ? 6 : -16) : 0 };     // friends' pins sit just beside yours
     // A friend's shoe always goes straight to that place; your merged pins zoom until they separate
     if (it.kind === "place") b.addEventListener("click", () => (m.owner === "me" && m.group && m.group.length > 1) ? fitPlaces(m.group.map(g => g.place)) : goPlace(m.place.id));
     b.append(h("span", { class: "pin__shoe", html: SHOE }));
@@ -1769,7 +1770,7 @@ canvas.addEventListener("pointermove", e => {
   velocity = [velocity[0] * (1 - a) + (dx / dt) * a, velocity[1] * (1 - a) + (dy / dt) * a];
   requestDraw();
 });
-let lastTap = null, downAt = null;
+let lastTap = null, downAt = null, cityTap = 0;
 canvas.addEventListener("pointerdown", e => { downAt = { x: e.clientX, y: e.clientY, t: performance.now() }; }, true);
 canvas.addEventListener("pointermove", e => {
   if (!state.adjust || state.adjust.drag || pointers.size) return;
@@ -1786,6 +1787,11 @@ function endPointer(e) {
     paintAdjustBar(); draw(); return;
   }
   if (!pointers.has(e.pointerId)) return;
+  // In a city, a single tap on the map (not a pin, not a drag) goes back to the globe; a double tap still zooms
+  if (state.mode === "city" && !state.adjust && downAt && pointers.size === 1 && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 8 && performance.now() - downAt.t < 300) {
+    if (cityTap) { clearTimeout(cityTap); cityTap = 0; }
+    else cityTap = setTimeout(() => { cityTap = 0; if (state.mode === "city") goWorld(); }, 340);
+  }
   if (e.pointerType === "touch" && downAt && pointers.size === 1 && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 8 && performance.now() - downAt.t < 250) {
     const now = performance.now();
     if (lastTap && now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) { zoomAt(2.2, e.clientX, e.clientY); lastTap = null; }
@@ -1895,12 +1901,28 @@ function renderCity() {
   $("#cityName").textContent = place.country && norm(place.country) !== norm(place.name) ? `${place.name}, ${place.country}` : place.name;
   const mineN = place.runs.filter(r => !r.friend).length, theirN = place.runs.length - mineN;
   $("#citySub").textContent = theirN ? `${mineN} ${mineN === 1 ? "run" : "runs"} by you, ${theirN} by friends` : `${place.runs.length} ${place.runs.length === 1 ? "run" : "runs"}, ${fmtKm(place.km)} km`;
-  setMarkers(state.spots.map(s => ({
-    kind: "spot", id: s.id, lat: s.lat, lng: s.lng, label: s.name, count: s.runs.length,
-    selected: s.id === state.spotId, pop: s.runs.some(r => r.id === state.popRunId),
-    aria: `${s.name}, ${s.runs.length} ${s.runs.length === 1 ? "run" : "runs"}${friendAria(s.runs)}`, ...friendMarks(s.runs),
-    onClick: () => { state.spotId = state.spotId === s.id ? null : s.id; renderCity(); }
-  })));
+  // Your spots, plus each ticked friend's own shoe in their colour (tapping theirs opens their run)
+  const spotOf = r => state.spots.find(s => s.runs.includes(r));
+  const mineHere = place.runs.filter(r => !r.friend);
+  const items = cluster(mineHere.slice().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)), 0.5).map(g => {
+    const s = spotOf(g.runs[0]), name = mode(g.runs.map(r => r.place)) || place.name;
+    return { kind: "spot", id: "m_" + g.runs[0].id, lat: g.lat, lng: g.lng, label: name, count: g.runs.length,
+      selected: s && s.id === state.spotId, pop: g.runs.some(r => r.id === state.popRunId),
+      aria: `${name}, ${g.runs.length} ${g.runs.length === 1 ? "run" : "runs"}`,
+      onClick: () => { state.spotId = s && state.spotId !== s.id ? s.id : null; renderCity(); } };
+  });
+  let slot = 0;
+  for (const id of FR.shown) {
+    const theirs = place.runs.filter(r => r.friend && r.friend.id === id); if (!theirs.length) continue;
+    slot++; const f = theirs[0].friend;
+    for (const g of cluster(theirs, 0.5)) {
+      const s = spotOf(g.runs[0]);
+      items.push({ kind: "spot", id: `f_${id}_${g.runs[0].id}`, owner: id, slot, lat: g.lat, lng: g.lng, label: "@" + f.handle, count: g.runs.length,
+        only: f.color, selected: false, aria: `@${f.handle}, ${g.runs.length} ${g.runs.length === 1 ? "run" : "runs"} here. Open`,
+        onClick: () => { if (g.runs.length === 1) openRun(g.runs[0].id); else { state.spotId = s ? s.id : null; renderCity(); } } });
+    }
+  }
+  setMarkers(items);
   const spot = state.spots.find(s => s.id === state.spotId);
   const runs = spot ? spot.runs : place.runs;
   $("#listTitle").textContent = spot ? `${runs.length} ${runs.length === 1 ? "run" : "runs"} at ${spot.name}` : `All runs in ${place.name}`;
@@ -2083,17 +2105,18 @@ function renderChoice() {
       h("span", { class: "choice__ic", html: ICON_PENCIL }),
       h("div", null, h("b", null, "Type it in"), h("span", null, "Enter the distance, time and place yourself.")))));
 }
-["#addWorld", "#addEmpty", "#addCity"].forEach(s => $(s).addEventListener("click", startAdd));
+["#addWorld", "#addEmpty"].forEach(s => $(s).addEventListener("click", startAdd));
 $("#sampleEmpty").addEventListener("click", loadSamples);
-$("#backWorld").addEventListener("click", goWorld);
 $("#showAll").addEventListener("click", () => { state.spotId = null; renderCity(); });
 
-const ICON_BACK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
-function sheetHead(title, sub, onBack) {
-  return h("div", { class: "sheet__head" + (onBack ? " sheet__head--back" : "") },
-    onBack ? h("button", { class: "iconbtn", "aria-label": "Back", onclick: onBack, html: ICON_BACK }) : null,
-    h("div", null, h("h2", { id: "addTitle" }, title), sub ? h("p", null, sub) : null),
-    h("button", { class: "iconbtn", "aria-label": "Close", onclick: () => closeSheet("#addSheet"), html: ICON_X }));
+const ICON_BACK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+// Sheet header: back and close buttons on their own row, the title below them
+function sheetHead(title, sub, onBack, sheetId = "#addSheet") {
+  return h("div", { class: "sheet__head sheet__head--stack" },
+    h("div", { class: "sheet__nav" },
+      onBack ? h("button", { class: "iconbtn", "aria-label": "Back", onclick: onBack, html: ICON_BACK }) : h("span"),
+      h("button", { class: "iconbtn", "aria-label": "Close", onclick: () => closeSheet(sheetId), html: ICON_X })),
+    h("div", { class: "sheet__titles" }, h("h2", { id: sheetId === "#addSheet" ? "addTitle" : null }, title), sub ? h("p", null, sub) : null));
 }
 function renderPick() {
   const card = $("#addCard"); card.replaceChildren();
@@ -2931,8 +2954,7 @@ async function openShot(r, i = 0) {
     h("span", null, `${i + 1} of ${n}`),
     h("button", { class: "btn btn--quiet btn--sm", disabled: i === n - 1, onclick: () => openShot(r, i + 1) }, "Next")) : null;
   card.replaceChildren(
-    h("div", { class: "sheet__head" }, h("div", null, h("h2", null, n > 1 ? "Your screenshots" : "Your screenshot")),
-      h("button", { class: "iconbtn", "aria-label": "Close", onclick: () => closeSheet("#runSheet"), html: ICON_X })),
+    sheetHead(n > 1 ? "Your screenshots" : "Your screenshot", null, null, "#runSheet"),
     nav, h("div", { class: "runmap" }, h("div", { class: "nomap" }, "Loading…")));
   if (!$("#runSheet").classList.contains("open")) openSheet("#runSheet");
   const src = await Store.image(r.id, r.shots ? "shot" + i : "full");
