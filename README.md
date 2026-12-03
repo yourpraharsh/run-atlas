@@ -21,7 +21,7 @@ The map data is rebuilt from public sources at pinned versions (see `scripts/`):
 | City list | `all-the-cities` 3.1.0 (GeoNames, CC BY 4.0) |
 | India highways, rivers, lakes | Natural Earth (public domain) |
 | Bengaluru streets, parks, lakes, rail | © OpenStreetMap contributors (ODbL), via the MIT-licensed `nehalgajraj/bangaloreTraffic` pipeline |
-| Street map tiles in city and run views | © OpenStreetMap contributors © CARTO |
+| Street map tiles in city and run views (outside Bengaluru) | Esri World Dark Gray Canvas: © Esri, HERE, Garmin, © OpenStreetMap contributors |
 
 Accounts, cloud storage and screenshot reading need the Supabase + Netlify setup (not part of this site).
 `src/config.json` keeps screenshot reading off here.

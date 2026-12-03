@@ -930,21 +930,24 @@ function drawIndia(skipRoads) {
   ctx.strokeStyle = C["road-major"]; ctx.lineWidth = 1.7 * z; ctx.beginPath(); path(cl("major")); ctx.stroke();
 }
 
-/* ---------- Street tiles anywhere (Netlify build only; claude.ai blocks outside images) ---------- */
+/* ---------- Street tiles anywhere (website builds only; claude.ai blocks outside images) ---------- */
+// Esri's dark-grey canvas needs no key (CARTO's free basemaps now do). Base + label layers, tinted to the app's navy.
 const TILES = { on: !(window.claude && typeof window.claude.use === "function") && /^https?:$/.test(location.protocol), cache: new Map(), errors: 0 };
+const TILE_TINT = "brightness(0.62) sepia(0.6) hue-rotate(170deg) saturate(2.2)";
+const ESRI = layer => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_${layer}/MapServer/tile/`;
 let drawQueued = false;
 function requestDraw() { if (drawQueued) return; drawQueued = true; requestAnimationFrame(() => { drawQueued = false; draw(); }); }
-function tileImg(z, x, y) {
-  const key = z + "/" + x + "/" + y;
+function tileImg(layer, z, x, y) {
+  const key = layer + z + "/" + x + "/" + y;
   let t = TILES.cache.get(key);
   if (!t) {
     const img = new Image();
     t = { img, ok: false };
-    img.onload = () => { t.ok = true; requestDraw(); };
+    img.onload = () => { t.ok = true; TILES.errors = 0; requestDraw(); };
     img.onerror = () => { TILES.errors++; };
-    img.src = `https://${"abcd"[(x + y) % 4]}.basemaps.cartocdn.com/dark_all/${z}/${x}/${y}${V.dpr > 1 ? "@2x" : ""}.png`;
+    img.src = ESRI(layer) + `${z}/${y}/${x}`;
     TILES.cache.set(key, t);
-    if (TILES.cache.size > 400) TILES.cache.delete(TILES.cache.keys().next().value);
+    if (TILES.cache.size > 600) TILES.cache.delete(TILES.cache.keys().next().value);
   }
   return t;
 }
@@ -952,7 +955,7 @@ function drawTiles() {
   if (!TILES.on || TILES.errors > 12) return false;
   const k = V.scale / 6371; if (k < 3) return false;                       // regional and closer only
   const lat0 = -V.rot[1];
-  const z = Math.max(3, Math.min(18, Math.round(Math.log2(156543.034 * Math.cos(lat0 * Math.PI / 180) * k / 1000))));
+  const z = Math.max(3, Math.min(16, Math.round(Math.log2(156543.034 * Math.cos(lat0 * Math.PI / 180) * k / 1000))));
   const n = 2 ** z, lats = [], lngs = [];
   for (const [x, y] of [[0, 0], [V.W / 2, 0], [V.W, 0], [0, V.H / 2], [V.W, V.H / 2], [0, V.H], [V.W / 2, V.H], [V.W, V.H]]) {
     const ll = proj.invert([x, y]); if (!ll || !isFinite(ll[0])) return false; lngs.push(ll[0]); lats.push(ll[1]);
@@ -962,11 +965,18 @@ function drawTiles() {
   const x0 = tx(Math.min(...lngs)), x1 = tx(Math.max(...lngs)), y0 = ty(Math.max(...lats)), y1 = ty(Math.min(...lats));
   if ((x1 - x0 + 1) * (y1 - y0 + 1) > 80) return false;
   const lngOf = x => x / n * 360 - 180, latOf = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI;
-  for (let x = x0; x <= x1; x++) for (let y = Math.max(0, y0); y <= Math.min(n - 1, y1); y++) {
-    const t = tileImg(z, ((x % n) + n) % n, y); if (!t.ok) continue;
-    const a = proj([lngOf(x), latOf(y)]), b = proj([lngOf(x + 1), latOf(y + 1)]);
-    if (!a || !b) continue;
-    ctx.drawImage(t.img, a[0] - 0.5, a[1] - 0.5, b[0] - a[0] + 1, b[1] - a[1] + 1);
+  const tint = "filter" in ctx;
+  for (const layer of ["Base", "Reference"]) {
+    ctx.save();
+    if (layer === "Base") { if (tint) ctx.filter = TILE_TINT; } else ctx.globalAlpha = 0.8;
+    for (let x = x0; x <= x1; x++) for (let y = Math.max(0, y0); y <= Math.min(n - 1, y1); y++) {
+      const t = tileImg(layer, z, ((x % n) + n) % n, y); if (!t.ok) continue;
+      const a = proj([lngOf(x), latOf(y)]), b = proj([lngOf(x + 1), latOf(y + 1)]);
+      if (!a || !b) continue;
+      ctx.drawImage(t.img, a[0] - 0.5, a[1] - 0.5, b[0] - a[0] + 1, b[1] - a[1] + 1);
+    }
+    ctx.restore();
+    if (layer === "Base" && !tint) { ctx.fillStyle = "rgba(17,31,51,0.5)"; ctx.fillRect(0, 0, V.W, V.H); }   // browsers without canvas filters
   }
   return true;
 }
@@ -1411,8 +1421,9 @@ function drawInner() {
   ctx.beginPath(); path(land);                            // project once: fill, then outline the coast
   ctx.fillStyle = C.land; ctx.fill();
   ctx.strokeStyle = C.border; ctx.lineWidth = hi ? 1.2 : 0.6; ctx.stroke();
-  const tiles = drawTiles();
-  if (!tiles && !(detail && streetsInView())) drawIndia(false);   // Bengaluru has its own detailed layer
+  const blr = detail && streetsInView();                  // Bengaluru uses its own detailed street layer
+  const tiles = !blr && drawTiles();
+  if (!tiles && !blr) drawIndia(false);
   const streetBoxes = !tiles && detail ? drawStreets() : null;
   if (!streetBoxes && !tiles) { ctx.beginPath(); path(grat()); ctx.strokeStyle = C.grat; ctx.lineWidth = 1; ctx.stroke(); }
   if (!detail && !tiles) { ctx.beginPath(); path(hi ? clipped("bord50", BORD50, (a, b, c, d) => clipLinesTo(BORD50_PARTS, a, b, c, d)) : BORD110); ctx.strokeStyle = C.border; ctx.lineWidth = hi ? 1.2 : 0.7; ctx.stroke(); }
@@ -1422,7 +1433,7 @@ function drawInner() {
   if (state.mode !== "globe" && scale > 4000) drawScaleBar();
   if (streetBoxes || tiles) {
     const top = V.chromeY != null && !state.adjust;
-    const txt = tiles ? (top ? "© OpenStreetMap © CARTO" : "© OpenStreetMap contributors © CARTO") : top ? "© OpenStreetMap" : "Streets © OpenStreetMap contributors", ay = top ? V.chromeY + 10 : V.bottom - 10;
+    const txt = tiles ? (top ? "© Esri © OpenStreetMap" : "© Esri, HERE, Garmin, © OpenStreetMap contributors") : top ? "© OpenStreetMap" : "Streets © OpenStreetMap contributors", ay = top ? V.chromeY + 10 : V.bottom - 10;
     ctx.font = '500 11px "Barlow", sans-serif'; ctx.textAlign = "right"; ctx.textBaseline = "bottom";
     ctx.lineWidth = 3; ctx.strokeStyle = C.land; ctx.strokeText(txt, V.W - 12, ay);
     ctx.fillStyle = C.label; ctx.fillText(txt, V.W - 12, ay);
