@@ -1,0 +1,37 @@
+name: Patch 2
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/patch-2.yml"]
+permissions:
+  contents: write
+  actions: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > /tmp/apply.py <<'PY'
+          import base64,gzip,hashlib,json,os,sys
+          f,a,b=sys.argv[1:4];o=open(f,encoding="utf-8").read();H=lambda t:hashlib.sha256(t.encode()).hexdigest()
+          assert H(o)==a,"old file differs"
+          S=[]
+          for p,s,n in json.loads(gzip.decompress(base64.b64decode(os.environ["PATCH"]))):
+           assert not p or o.count(p)==1;i=o.index(p)+len(p) if p else 0
+           S.append((i,o.index(s,i) if s else len(o),n))
+          S.sort();r=[];l=0
+          for i,j,n in S:
+           assert i>=l;r+=[o[l:i],n];l=j
+          r="".join(r+[o[l:]]);assert H(r)==b,"result differs"
+          open(f,"w",encoding="utf-8").write(r);print("patched",f)
+          PY
+          PATCH='H4sIAAAAAAAC/41WbU8bORD+K6McKrtSWAgg2oOGivJyV1F6EtDeB4Kos3ZYX7z2yvaGUsR/vxl7k2wI6R1B2vWM5/HMMy/em5sO9Hrf3rFd2IUt/PXgHWxNdgadzcNOFzrvN93k/nD9YKBzo52HT8d/fbk7+3z0x0rl9eXR1Z/Qh/X3qISJFA8fzY/+oEPg27v4P+jASCqFIm20wJXz1owFrvPaWqH9sVHGzuQbD5L7ArXbc5GSWuSsQqE1teaLin+M1C0Ns5JtFJJzQVJvazzy8H3FfAEcBRe78Lbo7V30MPTeBJ+78bkHb1UPejtFb0v1Nno7F7/D22+7xV5DzW0XbjoIn8LTQEP4yzNWVULzpEgGHaIn7U5VACQb1t4bPUDVE6lbS8gVc24f0Gu34SQXgE8uXc4sH/qwx+hcyXy8D0j1SNryJGrhuRuwXcUaqMKXar+diud0cYuuleriUQ0CxhCjqbWW+h6XB/BMRnPnQzDpQRQ8g1BOtMIm7Uhq6YqPIaIkwqHqOqsKhnv7/T6ex2pvMB8fIhzst5yag9NjBWB7C8DllO08PSADkgZVXXHmxbVl+fhLXQ6FJW1ESDA0xR5N7emNW/aQ0MFoFo6sde6l0S8YThZ0C341ybfC11a/TPGrOY3mC/lElP4hbj85/ZYN658/EcWzKqQh7g6hYGaSmJhf5Jv6cmW6z5qj0ybkzU04cmOHh1jn94HB0KDvJbhCCI/uQVVge7ouanJsSis4cMmUuScd9qSw4HIrhHaQHF9dARc5Cl2awdHIo7IpX3S8C181NzC0+O7AF8hErWGIUUHFaid4hgkICVomv6F4muHYSNUSwaRfJjCCIm2XmRWVYrk4LqTiOGOSZVAuJy9gSR8HW/C1D9zkdYlcZAyLYSJOlaBVc8wnDw9Gr+NmAY5NMKrvsYdCuUfOZ2WkTD6+CuzND8mVoV6ZFcSDZRX6XZqJCOU6PTyKTif4/lk6L7Sw6P5YPHLz0IyKc/GIFnIESfD8zZsQQSbdsdE4Ob3gaZSMENSFwgrdFR0J9uiIiH4QjMjGJAp9fIqZqQSNvuDxS+uxEBUar+6GamNppIXIn6lKz8kay2PQSVuYREWDuZwmbKumaEhhjRIkjbVKEpw8dAWUhjM16JAuXgIzjWJDoZTgw8eotkQT4V1Lr8SCpwuUeGbvsVWIFXKwzQcG86vKmrt8dxdn8MwgmhTb0ULy1xyKVE1vAF9IR5R9GLRunFmbxPb/vvZ0nWFH+sybM/lD8GQ7fYZxCVLD2tOo9Ce1TS7wTszCtZl4mjmnilXYnViPm9Db2tpK0eT1Ev9/kbJQ+y76T2Wy+n58WS7QxuFM3wv76hCdZaCZPpe1no3N9o2XNjfOvKM5/++OWrAYGv44vYNC+g9CTLOWWmz4tj9xpMXKdljWT1B5jBVvS++yklVJRcHcVJlivgv4oBFaZeGdKX+LA55SSRb07ALOAxytF4ixmLcufhYx6/9mStHm2aLh3VVKxoPjW+aQTBHMaH3kL+ZKWszk52VLfl427Y9EtK6qeYjYIbCGfP7mDXN+2th+aSS/dmkhX1PqBOWtu7pQAvrdHVavebU0fBY/AtEb6v8DtBTMXstS0PdAsKaFxTxa4byxgpLl5tXzNSCnU/dnaCOG30O/gpsvcLcTfrpppWd43B72W+f29l/M/YtMnwsAAA==' python3 /tmp/apply.py src/tracker.js f00298657effd96884bab9b21a66b1f2c497c6f6fcb34dbabd58a0ff9a480994 2cba51a4a1410d7dce274891e8f39cc43bd76970f8e86e2584a872cd6f2c3314
+          PATCH='H4sIAAAAAAAC/5VU7W7bMAx8FSLFgKSLXMdpUtf+s3RFXqIpAsWmba22ZEhKmzbou4/yR+E064b9MWDpeCSPRz08jGZh4MeQqFLpCC7W63AV0v/7Ro6mMPIKVaaM7WWpkqco2mGmNMIRmjttWCakMAUd7HjylGu1lymRzFdfkrqgVJiE63RnJQX+AbORV5dw34LoXmZCV9wKJSPYKWtVBaZAtKAk1IWSaKaQoLQaU0gFL1UOmSbQzdKvD3B51SbteChjrYxo2TJxwDQGIQ3aCCj5GxMyxUME8yAmLlOX/JVgJR5i4KXIJRMWK9MeMZQU/GtvrMheHb+lIqKmFNTxiSI63/FxMF1OZ8HUWy4nH1J0VW23Ta9HeBGpLSKY+f63GCp+YN3BwvVyynnh35PK4UDlYL1crwikdIqaaZ6KPZUaBKRC8/GpxY0EqHmaCpn3V06lhJfJ+JnrMWOGZ8i4Rs4aXVgr+RRQPo+/uiOKyQS+N4TUHJeiH5gWBsELQgPJficStsM3gXrskQ7hlL6zMy2gCEiIiutcyGYomXKyhr4Pc8pzNfP8BWxGd1yX6gV+KhoY1ZJuyJKGS8MMapGdkdYDzmWjRdAo2ot3O18t7sI2GTPiDWkICwcohURWoMgLKmLmXZ+PjieuVUMJPjkm57UbpWP5KsbTNWv3oE+xCP6OHxymXOao/2P5flRICwLjSsjeWM2STODofHG6Jid+7039/gn3YdyBV6/91qvnNox763XG6U8HfqlVDd6M7ILcIFN72+R0tT/ha6Z5habBHNsdP4LVNHR6lYiMHowSx96t2y9V80TY18ZA72DVKVLSqzHAzBzGSW4VN3a7JSFdQNtBQzFUuA3u5b2/XvvzVWecjFeiJEIhC3Kh7U5futHe+P4/DRZ3LmUlZu5/OVCNpHX72th2r41LXyvxMZjR4+NvizGGS88FAAA=' python3 /tmp/apply.py src/tracker.css 079ca6ce3c16e98cdcb169ab46ef0afbda71e1340889b6977ab63573e82839c7 677d7411a8cb242041a99c52976d2d1c97007e98fbea7db3ce1699ae27040a8d
+          git add src
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Run controls: tap Finish, Discard button with confirm and undo"
+          git push
+          gh workflow run deploy.yml --ref main
