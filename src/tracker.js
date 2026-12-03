@@ -372,6 +372,7 @@ function beginCountdown() {
 // Keep a copy while running so an app crash or a closed tab doesn't lose the run
 function snapshotTrack() {
   T.savedAt = Date.now();
+  if (DEMO) return;                                   // demo runs are never kept for crash recovery
   try {
     if (!["running", "paused", "auto"].includes(T.phase)) { localStorage.removeItem(TRACK_KEY); return; }
     localStorage.setItem(TRACK_KEY, JSON.stringify({ v: 1, savedAt: T.savedAt, pts: T.pts.map(p => [p.lat, p.lng, p.t, p.alt]), dist: T.dist,
@@ -379,6 +380,8 @@ function snapshotTrack() {
   } catch {}
 }
 function checkUnfinishedRun() {
+  // Demo mode never offers recovery. In the claude.ai preview every run is a demo, so clear anything left from older versions.
+  if (DEMO) { if (window.claude) try { localStorage.removeItem(TRACK_KEY); } catch {} return; }
   let s = null; try { s = JSON.parse(localStorage.getItem(TRACK_KEY) || "null"); } catch {}
   if (!s || !s.pts || Date.now() - s.savedAt > 12 * 3600e3) { try { localStorage.removeItem(TRACK_KEY); } catch {} return; }
   const card = $("#addCard"); card.replaceChildren(
