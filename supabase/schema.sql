@@ -95,3 +95,10 @@ create policy "read own or friends" on storage.objects for select to authenticat
     or are_friends(((storage.foldername(name))[1])::uuid, auth.uid())));
 create policy "delete own" on storage.objects for delete to authenticated
   using (bucket_id = 'screenshots' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- Access for signed-in people (the privacy rules above still decide which rows they see)
+grant select, insert, update, delete on profiles, friendships, runs, run_participants to authenticated;
+grant execute on function are_friends(uuid, uuid) to authenticated;
+-- Only the server function counts screenshot reads
+grant all on ai_usage to service_role;
+grant execute on function bump_ai_usage(uuid, int) to service_role;
