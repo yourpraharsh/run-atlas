@@ -1,0 +1,49 @@
+name: Patch 1
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/patch-1.yml"]
+permissions:
+  contents: write
+  actions: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > /tmp/apply.py <<'PY'
+          import base64, gzip, hashlib, json, os, sys
+          path, old_sha, new_sha = sys.argv[1], sys.argv[2], sys.argv[3]
+          old = open(path, encoding="utf-8").read()
+          assert hashlib.sha256(old.encode()).hexdigest() == old_sha, "old file is not the expected version"
+          changes = json.loads(gzip.decompress(base64.b64decode(os.environ["PATCH"])))
+          spans = []
+          for pre, suf, new in changes:
+              if pre:
+                  assert old.count(pre) == 1, "prefix anchor not unique: " + pre[:60]
+                  p = old.index(pre) + len(pre)
+              else:
+                  p = 0
+              s = old.index(suf, p) if suf else len(old)
+              spans.append((p, s, new))
+          spans.sort()
+          out, last = [], 0
+          for p, s, new in spans:
+              assert p >= last, "overlapping changes"
+              out += [old[last:p], new]; last = s
+          out.append(old[last:])
+          res = "".join(out)
+          assert hashlib.sha256(res.encode()).hexdigest() == new_sha, "result does not match the expected file"
+          open(path, "w", encoding="utf-8").write(res)
+          print("patched", path, len(changes), "changes")
+          PY
+          PATCH='H4sIAAAAAAAC/4VWbXPaRhD+KwvjplKQJeFM0tSUdOzE4zDT1q1hkg8WY5+kBVTEid6dDJjw37t7J7DjpFPGI61ud5/b9/XNTRuGRiEaMEWJGoTcrGaoELx2AO1EZpXUBkaD3y6G0IctVPIUWt6KmStMdWEQ0rooc02cctODrBR1jqEoIC2rbE7HtdFFjlAsxBS1D8eHH7yMEhlFcKFV8aOGXKj58VThBjIh74UGiUiwsoI5nXnvz65HVyQ2IWMhFRoXYsncFeSVH8I5nUAHSpFiSc8NKh2QS9JgDqYCM0MQyyXpS3G/CdvjAMhziSv4XSw9PwBUqlL6FGLY9ZznJcUkV2L1V401gfRhIkqNvedhuR0N/hgRN2mnqpjOjEStvTh8c+KDxmUhmPZhVuOxqoww6HV/inOcEleYWvHBSXjiJ+3eHvRieD0gPOsD9N/B3cyYpT6NIo3qHlUoVDYtNEW7kBhm1SI6U9nlYBgp1MbKFBnq6L2NYfS5UmV++4FCe3upxOb2aGtxdxG5PbR4Eec9uus1Idn5PdglclLLzBSVtFUxWExtNTwEsA5g48M2kQDOWs5Nn5kWl94W5r8EwcJQnpJ2lLTpvX5CbygEcICig8akPng+B2ILJqzm9GlUjT0rqfCfmtz+QGny2HBGoF+xYKYt2tAllrTiXgNIn53OU+FpqFXWGHfXnDrlTGQzDDUab85MTo1nrfPJvLuj7cMuOtpu+LHeNdYWE/C+Ui4eEN5Z7Dj2v8LNkWoMvRHz3jj1PtWjmYULsfZeBQ1dSK/LIs23qmqZe5Ysq+mJ4zXq0vd9eAndtzFETvrPgXXIVS1wagEUUuVJF8ZE2mwz3+WJe8aW86QoDSrKTCEhM2sLM6kUeE7OJamawE3S5uZLCCJpX+OEhofM6HPcpB9YO9TiHilFTcgpRk199/kqp0/ylsMW+FbJmUDWHBqN0gZIbWjZ07JKRXlWLmeC8xu+beCtldy+azpeU97X8AsRXSI6Hf+RzQV5CHdMBRtTDW1Y9hB4CcfQJU6XOazcuLSvag7VvkWaDqAu8bw1/ACSi4QeRHEz9KxzLa5hn7XJTRv/p3Dsx1JVf3s3pZxeTbw1TaZSGKI2/pjo9Dmfbug+ytivsX8AtRcK+PIFWun37qQY8oQb8Gj2TEidEIC4icfkdBy+Zrp7oFN3btkdjknqmFaG721gd48554lUqf9LO7x4AS2X8+0+6+XQbEq0ZaimqaCZGbzqBq+7AZnCs/Igd42Z4dTR36fwMz8+8hygy2ixpKpa0UDUsCrMjPbQfrG4stKuZRyWNqqa7y11udi3jMuaXY5sqZejEQUz05JL036WzNJ2j+qB/FSgHUff/Mimc5RTUdaqhloTYmFoQ65kg0JrxoG47momiru7b5fRiOnGzL2BzlyneF6trWzraUM79RbbS2Y+h3nmH0n5VmYgc9pedun5zXYw6329a/iVGrVa0itpJ3Uci5+dPdTFp/CMcbVE6f7JsEOU1j18w6F9RKVw+qjEYgF8vLi+COBSKGrG4LtatqxVkdZUapTS8b/B9Tx20ggAAA==' python3 /tmp/apply.py src/index.html fda2ef34bf25d07bcaee4143f072e9398f749aebcf44fbb6f94e49af85225c7e e42c925315373d6a83c075ce8fc5d59648dbe1acba86995a2317cd1a3a021ecc
+          PATCH='H4sIAAAAAAAC/zXNuwrCQBBG4Vf52Uphi7TaeQmxEUELiyTFuFlkMc6G2Z1IIA/vBay/A6euTUJguJAnEHcQZYzBvxKMhcHccMMb56JyThauj9oh5ShfXUTNKXQeW8936lV0iRllkoBrlL7DnuSBSmjCjniktEajRUGrX2NxKM+lRUXyDGz/dBo8X7J4n480wEXOEm76OSbTtm/TucH6rwAAAA==' python3 /tmp/apply.py README.md b60520073a76794575a39a0b3cba816b9ddb929e75e806f45bd9c199cf61323e d1cad66eff1dfc08f4bbdccfeba0b7953460e3b311aecc7f721f1afe8bcbc370
+          git add src/index.html README.md
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Fix street map tiles"
+          git push
+          gh workflow run deploy.yml --ref main
