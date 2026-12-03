@@ -2067,8 +2067,10 @@ $("#sampleEmpty").addEventListener("click", loadSamples);
 $("#backWorld").addEventListener("click", goWorld);
 $("#showAll").addEventListener("click", () => { state.spotId = null; renderCity(); });
 
-function sheetHead(title, sub) {
-  return h("div", { class: "sheet__head" },
+const ICON_BACK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+function sheetHead(title, sub, onBack) {
+  return h("div", { class: "sheet__head" + (onBack ? " sheet__head--back" : "") },
+    onBack ? h("button", { class: "iconbtn", "aria-label": "Back", onclick: onBack, html: ICON_BACK }) : null,
     h("div", null, h("h2", { id: "addTitle" }, title), sub ? h("p", null, sub) : null),
     h("button", { class: "iconbtn", "aria-label": "Close", onclick: () => closeSheet("#addSheet"), html: ICON_X }));
 }

@@ -514,7 +514,7 @@ function renderSummary() {
       sp.length ? h("p", { class: "locmsg", style: "margin-top:8px" }, `Fastest km: ${fmtPace(fastest)} (KM ${sp.find(s => s.paceSec === fastest).km})`) : null),
     visBox, friendsBox,
     h("button", { class: "btn btn--primary", style: "max-width:none", onclick: () => renderReview() }, "Save run"),
-    h("button", { class: "rs-discard", onclick: () => { closeSheet("#addSheet"); T.phase = "off"; add.crew = []; toast("Run discarded."); } }, "Discard"));
+    h("button", { class: "btn sum-discard", onclick: () => { closeSheet("#addSheet"); T.phase = "off"; add.crew = []; toast("Run discarded."); } }, h("span", { class: "btn__ic", html: ICON_TRASH }), "Discard run"));
 }
 window.__trackFix = onFix;      // used by automated tests
 document.addEventListener("visibilitychange", () => { if (state.mode === "track" && ["running", "paused", "auto"].includes(T.phase) && document.visibilityState === "visible") DEV.keepAwake(true); });

@@ -550,7 +550,7 @@ async function openLinkPicker(item) {
     closeSheet("#addSheet"); refreshFriendsUI();
     if (runId && Store.runs.some(r => r.id === runId)) openRun(runId);
   };
-  card.replaceChildren(sheetHead("Which run is yours?", `@${item.p.handle}'s run${i.date ? " on " + fmtDate(i.date) : ""}${i.distanceKm ? ", " + fmtKm(i.distanceKm) + " km" : ""}${i.place ? ", " + i.place : ""}`));
+  card.replaceChildren(sheetHead("Which run is yours?", `@${item.p.handle}'s run${i.date ? " on " + fmtDate(i.date) : ""}${i.distanceKm ? ", " + fmtKm(i.distanceKm) + " km" : ""}${i.place ? ", " + i.place : ""}`, () => openFriendPicker({})));
   const list = h("div", { class: "choice" });
   for (const r of ranked) list.append(h("button", { class: "choice__btn fr-runpick", onclick: () => pick(r.id) },
     h("span", { class: "choice__ic", html: SHOE }),
@@ -558,8 +558,7 @@ async function openLinkPicker(item) {
   if (!ranked.length) list.append(h("p", { class: "locmsg" }, "You haven't added any runs yet."));
   card.append(list,
     h("button", { class: "btn btn--quiet", style: "max-width:none;margin-top:12px", onclick: () => { closeSheet("#addSheet"); startAdd(); } }, "Add my run first"),
-    h("button", { class: "linkbtn", style: "display:block;margin-top:8px", onclick: () => pick(null) }, "I didn't record it, just add them as a friend"),
-    h("button", { class: "linkbtn", style: "display:block", onclick: () => openFriendPicker({}) }, "Back"));
+    h("button", { class: "linkbtn", style: "display:block;margin-top:8px", onclick: () => pick(null) }, "I didn't record it, just add them as a friend"));
 }
 
 /* --- add a friend (to a run, to the finish screen, or just as a friend) --- */
@@ -618,7 +617,7 @@ async function openFriendPicker(ctx = {}) {
       h("button", { class: "btn btn--quiet", type: "button", onclick: () => openScanner(id => { input.value = id; submit(); }) }, h("span", { class: "btn__ic", html: ICON_SCAN }), "Scan QR")));
   form.addEventListener("submit", e => { e.preventDefault(); submit(); });
   const requests = h("div", { class: "fr-requests" });
-  card.replaceChildren(sheetHead(toRun ? "Add a friend to this run" : "Add a friend", toRun ? "You'll see their stats next to yours." : null), requests, form, results, msg);
+  card.replaceChildren(sheetHead(toRun ? "Add a friend to this run" : "Add a friend", toRun ? "You'll see their stats next to yours." : null, ctx.pending || ctx.back ? goBack : null), requests, form, results, msg);
   try {
     await FR.loadFriends();
     if (!toRun) await renderRequests(requests, () => openFriendPicker(ctx));
@@ -628,7 +627,6 @@ async function openFriendPicker(ctx = {}) {
         ? h(toRun ? "button" : "span", { class: "fr-pill", onclick: toRun ? () => pick(f) : null }, avatar(f, 26), "@" + f.handle)
         : h("span", { class: "fr-pill fr-pill--sent" }, avatar(f, 26), "@" + f.handle, h("small", null, "sent")))));
   } catch {}
-  if (ctx.pending || ctx.back) card.append(h("button", { class: "linkbtn", style: "display:block;margin-top:14px", onclick: goBack }, "Back"));
   openSheet("#addSheet");
   if (ctx.prefill) submit(); else setTimeout(() => input.focus(), 60);
 }
