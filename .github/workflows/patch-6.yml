@@ -1,0 +1,27 @@
+name: Patch 6
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/patch-6.yml"]
+permissions:
+  contents: write
+  actions: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply UX update
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          set -euo pipefail
+          cat .github/upload/p*.txt | tr -d '\n\r ' | base64 -d | gunzip > /tmp/up.tar
+          echo "94422018e1d8fdf5b4ea6718afffb7be834aaaebe0f3deac0c648911334b6e7d  /tmp/up.tar" | sha256sum -c -
+          tar -xf /tmp/up.tar
+          bash patches/apply.sh
+          rm -rf patches
+          git rm -rq .github/upload
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "QR-only ID screen, Add pill opens Add a friend, full-size Cancel, tap outside to close"
+          git push
+          gh workflow run build.yml --ref main
