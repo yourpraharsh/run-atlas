@@ -1367,6 +1367,12 @@ function readColors() {
   const cs = getComputedStyle(document.documentElement);
   for (const k of ["ocean", "land", "border", "grat", "label", "halo", "bg", "ink", "park", "road-minor", "road-mid", "road-major", "rail"]) C[k] = cs.getPropertyValue("--" + k).trim();
 }
+// Web: the run list panel starts below the place name, however many lines it takes
+function syncCityPad() {
+  const t = $("#topCity");
+  $("#cityPanel").style.paddingTop = state.mode === "city" && window.innerWidth >= 760 && !t.hidden ? Math.ceil(t.offsetHeight + 8) + "px" : "";
+}
+if (window.ResizeObserver) new ResizeObserver(() => syncCityPad()).observe(document.getElementById("topCity"));
 function layout() {
   V.dpr = Math.min(1.5, window.devicePixelRatio || 1);       // 1.5x keeps lines crisp and halves the pixels to fill on retina screens
   V.W = window.innerWidth; V.H = window.innerHeight;
@@ -1391,6 +1397,7 @@ function layout() {
     }
     return;
   }
+  syncCityPad();
   if (state.mode === "city" && V.W >= 760) {
     V.left = 432; V.top = 16; V.bottom = V.H - 16;
     V.cx = V.left + (V.W - V.left) / 2; V.cy = V.H / 2; V.availW = V.W - V.left - 16; V.availH = V.H - 32;
