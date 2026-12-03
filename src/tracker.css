@@ -64,6 +64,24 @@
 .hold.holding::before { transform: scaleX(1); transition: transform var(--hold, 1.2s) linear; }
 .hold > * { position: relative; }
 .hold--finish { background: #3A1820; color: #FF8A80; }
+.rs-finish { background: #3A1820; color: #FF8A80; }
+.rs-discardbtn { color: #FF8A80; }
+
+/* Discard confirmation: bottom sheet on phones, centred dialog from 760px */
+.rs-confirm { position: fixed; inset: 0; z-index: 32; display: flex; align-items: flex-end; justify-content: center; background: rgba(2,6,12,.66); }
+.rs-confirm__card { width: 100%; max-width: 560px; background: #0D1828; color: #F2F6FA; border-radius: 22px 22px 0 0;
+  padding: 22px 20px calc(var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) + 22px); animation: rise .28s cubic-bezier(.2,.8,.2,1); }
+.rs-confirm h2 { margin: 0; font: 800 30px/1.05 "Barlow Condensed", sans-serif; }
+.rs-confirm p { margin: 6px 0 20px; color: #93A5B8; font-size: 15px; line-height: 1.4; }
+.rs-confirm__actions { display: flex; gap: 10px; }
+.rs-confirm__actions .rp-btn { height: 52px; }
+.rs-confirm__actions .rs-confirm__danger { background: #3A1820; color: #FF8A80; }
+@media (min-width: 760px) {
+  .rs-confirm { align-items: center; }
+  .rs-confirm__card { max-width: 400px; border-radius: 22px; padding-bottom: 22px; animation: pop .18s ease-out; }
+}
+@keyframes pop { from { transform: scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
+.toast__undo { border: 0; background: none; color: #D4F03A; font-family: inherit; font-weight: 700; font-size: 15px; line-height: 1; margin-left: 16px; padding: 4px 2px; cursor: pointer; }
 .hold--unlock::before { background: rgba(212,240,58,.3); }
 
 /* Settings toggles before a run */

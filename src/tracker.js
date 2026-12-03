@@ -78,6 +78,7 @@ function trackElapsed() { return T.movingMs + (isMoving() ? clock() - T.resumedA
 const ICON_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>';
 const ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4.2" height="14" rx="1.2"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.2"/></svg>';
 const ICON_LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+const ICON_TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
 const ICON_FLAG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>';
 
 function trackShell() {
@@ -249,23 +250,44 @@ function renderTrack() {
   if (running) {
     const c = h("div", { class: "rs-controls" });
     if (T.phase === "paused") {
-      c.append(h("span"),
+      c.append(h("button", { class: "rs-side rs-discardbtn", onclick: confirmDiscard }, h("span", { html: ICON_TRASH }), h("span", null, "Discard")),
         h("button", { class: "rs-main", "aria-label": "Resume", html: ICON_PLAY, onclick: () => { DEV.buzz("tap"); setPhase("running"); } }),
-        holdButton("hold--finish", "Finish", ICON_FLAG, 1200, finishTracking));
+        finishButton());
     } else {
       c.append(h("button", { class: "rs-side", "aria-label": "Lock the screen", onclick: lockScreen }, h("span", { html: ICON_LOCK }), h("span", null, "Lock")),
         h("button", { class: "rs-main pause", "aria-label": "Pause", html: ICON_PAUSE, onclick: () => { DEV.buzz("tap"); setPhase("paused"); } }),
-        T.phase === "auto" ? holdButton("hold--finish", "Finish", ICON_FLAG, 1200, finishTracking) : h("span"));
+        T.phase === "auto" ? finishButton() : h("span"));
     }
     R.append(c);
-    if (T.phase === "paused") R.append(h("button", { class: "rs-discard", onclick: confirmDiscard }, "Discard this run"));
   }
   updateTrackNumbers(); layout(); draw();
 }
+function finishButton() {
+  return h("button", { class: "rs-side rs-finish", onclick: () => { DEV.buzz("tap"); finishTracking(); } }, h("span", { html: ICON_FLAG }), h("span", null, "Finish"));
+}
+// Asks first: a bottom sheet on phones, a centred dialog on wider screens (CSS decides). After discarding, Undo brings the run back paused.
 function confirmDiscard() {
-  const R = trackShell(); R.replaceChildren(
-    h("p", { class: "rs-msg" }, `Discard this ${T.dist.toFixed(2)} km run? It won't be saved.`),
-    h("div", { class: "tp-actions" }, h("button", { class: "rp-btn", onclick: renderTrack }, "Keep it"), h("button", { class: "rp-btn rp-btn--danger", style: "color:#FF8A80", onclick: () => endTracking() }, "Discard")));
+  DEV.buzz("tap");
+  const back = document.activeElement;
+  const close = () => { wrap.remove(); document.removeEventListener("keydown", onKey); if (back && back.isConnected) back.focus(); };
+  const onKey = e => { if (e.key === "Escape") close(); };
+  const keep = h("button", { class: "rp-btn", onclick: close }, "Keep run");
+  const wrap = h("div", { class: "rs-confirm", role: "dialog", "aria-modal": "true", "aria-labelledby": "rsConfirmTitle", onclick: e => { if (e.target === wrap) close(); } },
+    h("div", { class: "rs-confirm__card" },
+      h("h2", { id: "rsConfirmTitle" }, "Discard this run?"),
+      h("p", null, `${T.dist.toFixed(2)} km in ${fmtDur(Math.round(trackElapsed() / 1000))} won't be saved.`),
+      h("div", { class: "rs-confirm__actions" }, keep,
+        h("button", { class: "rp-btn rs-confirm__danger", onclick: () => { close(); discardRun(); } }, "Discard"))));
+  document.addEventListener("keydown", onKey);
+  document.body.append(wrap); keep.focus();
+}
+function discardRun() {
+  const s = { pts: T.pts.map(p => [p.lat, p.lng, p.t, p.alt]), dist: T.dist, movingMs: trackElapsed(), startWall: T.startWall,
+    splits: T.splits.slice(), splitAtMs: T.splitAtMs, splitAtKm: T.splitAtKm };
+  endTracking();
+  const t = $("#toast");
+  t.replaceChildren(h("span", null, "Run discarded"), h("button", { class: "toast__undo", onclick: () => { t.hidden = true; clearTimeout(toastTimer); restoreRun(s); } }, "Undo"));
+  t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 6000);
 }
 function lockScreen() {
   T.locked = true;
