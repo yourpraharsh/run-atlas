@@ -12,7 +12,6 @@ concurrency: { group: build, cancel-in-progress: false }
 jobs:
   build:
     runs-on: ubuntu-latest
-    environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
     steps:
       - uses: actions/checkout@v4
       - name: Unpack uploaded files
@@ -35,14 +34,24 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - name: Build map data, website and Android app
         run: bash scripts/ci_build.sh
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with: { path: _site }
-      - id: deploy
-        uses: actions/deploy-pages@v4
       - name: Publish the app
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          gh release create "app-${{ github.run_number }}" RunAtlas.apk --target main --latest \
-            --title "Run Atlas for Android (build ${{ github.run_number }})" \
-            --notes "Download RunAtlas.apk on your phone, open it and allow installing from your browser. Installs over earlier builds."
+          tag="app-${{ github.run_number }}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" RunAtlas.apk --clobber
+          else
+            gh release create "$tag" RunAtlas.apk --target main --latest \
+              --title "Run Atlas for Android (build ${{ github.run_number }})" \
+              --notes "Download RunAtlas.apk on your phone, open it and allow installing from your browser. Installs over earlier builds."
+          fi
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: _site }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
