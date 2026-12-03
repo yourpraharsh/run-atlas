@@ -1,0 +1,14 @@
+{
+  "appId": "com.runatlas.app",
+  "appName": "Run Atlas",
+  "webDir": "www",
+  "backgroundColor": "#050B14",
+  "android": {
+    "useLegacyBridge": true,
+    "backgroundColor": "#050B14"
+  },
+  "plugins": {
+    "SystemBars": { "insetsHandling": "css", "style": "DARK" },
+    "LocalNotifications": { "smallIcon": "ic_tracking", "iconColor": "#D4F03A" }
+  }
+}

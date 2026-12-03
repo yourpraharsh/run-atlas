@@ -2,10 +2,12 @@
 // Turned on when config.json has a Supabase project and the page includes the accounts bundle (website and phone app).
 // Without them the app runs on its own, keeping runs on the device.
 const ACCOUNT = {
-  cfg: { supabaseUrl: "", supabaseAnonKey: "", apiBase: "", ai: true }, sb: null, user: null, profile: null, on: false,
+  cfg: { supabaseUrl: "", supabaseAnonKey: "", apiBase: "", ai: null }, sb: null, user: null, profile: null, on: false,
   async loadConfig() {
     if (window.claude) return;                                       // claude.ai preview: no accounts
     try { const r = await fetch("config.json", { cache: "no-store" }); if (r.ok) Object.assign(this.cfg, await r.json()); } catch {}
+    // Screenshot reading runs as a Supabase Edge Function ("api") unless config.json names another server
+    if (!this.cfg.apiBase && this.cfg.supabaseUrl) this.cfg.apiBase = this.cfg.supabaseUrl.replace(/\/+$/, "") + "/functions/v1";
     this.on = !!(this.cfg.supabaseUrl && this.cfg.supabaseAnonKey && window.RACloud);
   },
   async start() {
@@ -154,7 +156,7 @@ const Cloud = {
 // All calls to the screenshot-reading function go through here (adds the sign-in token when there is one)
 async function aiFetch(body, signal) {
   const headers = { "content-type": "application/json" };
-  if (ACCOUNT.on) { const t = await ACCOUNT.token(); if (t) headers.authorization = "Bearer " + t; }
+  if (ACCOUNT.on) { const t = await ACCOUNT.token(); if (t) headers.authorization = "Bearer " + t; headers.apikey = ACCOUNT.cfg.supabaseAnonKey; }
   const r = await fetch((ACCOUNT.cfg.apiBase || "") + "/api/ai", { method: "POST", headers, body: JSON.stringify(body), signal });
   if (r.status === 429) throw { code: "rate_limited" };
   if (r.status === 401) throw { code: "not_granted" };

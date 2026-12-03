@@ -1221,8 +1221,9 @@ const AI = {
           if (lim && lim.images) { this.images = true; this.maxImages = Math.max(1, Math.min(6, lim.images.maxCount || 1)); this.types = lim.images.mediaTypes || this.types; }
         }
       } catch {}
-    } else if (/^https?:$/.test(location.protocol) && ACCOUNT.cfg.ai !== false && (!window.RANative || !window.RANative.isNative || ACCOUNT.cfg.apiBase)) {
-      this.hosted = true; this.images = true; this.maxImages = 6;  // Netlify: /api/ai function
+    } else if (/^https?:$/.test(location.protocol) && ACCOUNT.cfg.ai !== false &&
+               (ACCOUNT.cfg.apiBase || (ACCOUNT.cfg.ai === true && !(window.RANative && window.RANative.isNative)))) {
+      this.hosted = true; this.images = true; this.maxImages = 6;  // Supabase Edge Function (or a same-site /api/ai when ai: true)
     }
   },
   canRead() { return (this.sample && this.images) || this.hosted; },

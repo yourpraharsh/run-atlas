@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Run Atlas</string>
+    <string name="title_activity_main">Run Atlas</string>
+    <string name="package_name">com.runatlas.app</string>
+    <string name="custom_url_scheme">com.runatlas.app</string>
+    <!-- The notification shown while a run is being recorded -->
+    <string name="capacitor_background_geolocation_notification_channel_name">Run recording</string>
+    <string name="capacitor_background_geolocation_notification_icon">drawable/ic_tracking</string>
+    <string name="capacitor_background_geolocation_notification_color">#D4F03A</string>
+</resources>

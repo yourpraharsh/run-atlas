@@ -1,6 +1,4 @@
 {
   "supabaseUrl": "",
-  "supabaseAnonKey": "",
-  "apiBase": "",
-  "ai": false
+  "supabaseAnonKey": ""
 }

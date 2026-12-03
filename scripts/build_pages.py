@@ -15,7 +15,10 @@ page = page.replace("/*__TRACKER_CSS__*/", S("tracker.css")).replace("/*__TRACKE
 for key, f, mini in [("WORLD110", "world110.json", True), ("WORLD50", "world50.json", True), ("LAND10", "land10.json", True),
                      ("BLR", "blr.json", False), ("INDIA", "india.json", False), ("CITIES", "cities.json", False)]:
     page = page.replace(f"/*__{key}__*/", data(f, mini))
-page = page.replace("<!--__NATIVE__-->", "")
+# Accounts and phone bridge (built by scripts/build_app.py); the page works without it, just with no sign-in
+b = os.path.join(root, "native.bundle.js")
+bundle = "<script>" + open(b, encoding="utf-8").read().replace("</script", "<\\/script") + "</script>" if os.path.exists(b) else ""
+page = page.replace("<!--__NATIVE__-->", bundle)
 assert "/*__" not in page
 os.makedirs(out, exist_ok=True)
 open(os.path.join(out, "index.html"), "w", encoding="utf-8").write(page)
