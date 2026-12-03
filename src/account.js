@@ -489,7 +489,7 @@ async function openScanner(onId) {
 }
 
 /* --- your ID, friends and invites --- */
-async function openIdSheet() {
+async function openIdSheet() {            // just your QR code and ID
   const card = $("#addCard"), demo = FR.mode() === "demo", handle = FR.myHandle();
   const qr = h("div", { class: "fr-qr" }, h("span", { class: "spinner" }));
   const share = async () => {
@@ -497,37 +497,30 @@ async function openIdSheet() {
     try { if (navigator.share) { await navigator.share({ title: "Add me on Run Atlas", text: `Add me on Run Atlas: @${handle}`, url: link }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
     try { await navigator.clipboard.writeText(link); toast("Link copied."); } catch { toast(`Your ID is @${handle}.`); }
   };
-  const lists = h("div", null, h("p", { class: "locmsg", style: "margin-top:18px" }, "Loading friends…"));
   card.replaceChildren(
-    sheetHead("Your Run Atlas ID", demo ? "Preview with made-up friends. With accounts on, this is the ID you picked." : "Friends scan this, or type your ID, to add you."),
+    sheetHead("Your Run Atlas ID", demo ? "Preview. With accounts on, this is the ID you picked." : "Friends scan this, or type your ID, to add you."),
     h("div", { class: "fr-idcard" }, qr, h("p", { class: "fr-id" }, "@" + handle),
       h("div", { class: "fr-idbtns" },
         h("button", { class: "btn btn--quiet", onclick: async () => { try { await navigator.clipboard.writeText("@" + handle); toast(`Copied @${handle}.`); } catch { toast(`Your ID is @${handle}.`); } } }, "Copy ID"),
-        h("button", { class: "btn btn--quiet", onclick: share }, "Share link"))),
-    h("button", { class: "btn btn--primary", style: "max-width:none;margin-top:14px", onclick: () => openFriendPicker({ back: openIdSheet }) },
-      h("span", { class: "btn__ic", html: ICON_PEOPLE }), "Add a friend"),
-    lists);
+        h("button", { class: "btn btn--quiet", onclick: share }, "Share link"))));
   openSheet("#addSheet");
   qrSvg(FR.link(handle)).then(svg => { qr.innerHTML = svg || '<p class="locmsg" style="padding:24px">The QR code couldn\'t load. Share your ID instead.</p>'; });
-  try { if (FR.mode() === "cloud") await FR.loadInbox(); else await FR.loadFriends(); } catch {}
-  lists.replaceChildren();
+}
+// Runs friends added you to, and friend requests waiting for you (shown at the top of Add a friend)
+async function renderRequests(host, reopen) {
+  try { if (FR.mode() === "cloud") await FR.loadInbox(); } catch {}
   for (const item of FR.inbox) {
     const i = item.info || {};
-    lists.append(h("div", { class: "fr-invite" },
+    host.append(h("div", { class: "fr-invite" },
       h("div", { class: "fr-row" }, avatar(item.p), h("div", null, h("b", null, `@${item.p.handle} added you to a run`),
         h("small", null, [fmtDate(i.date), i.distanceKm ? fmtKm(i.distanceKm) + " km" : null, i.place].filter(Boolean).join(", ")))),
       h("div", { class: "fr-invite__btns" },
         h("button", { class: "btn btn--primary", onclick: () => openLinkPicker(item) }, "Pick my run"),
-        h("button", { class: "btn btn--quiet", onclick: async () => { try { await FR.answer(item); toast("Removed."); } catch { toast("Couldn't update. Try again."); } refreshFriendsUI(); openIdSheet(); } }, "Not me"))));
+        h("button", { class: "btn btn--quiet", onclick: async () => { try { await FR.answer(item); toast("Removed."); } catch { toast("Couldn't update. Try again."); } refreshFriendsUI(); reopen(); } }, "Not me"))));
   }
-  const fl = FR.friends || [];
-  lists.append(h("h3", { class: "fr-h" }, fl.length ? "Friends" : "No friends yet"));
-  if (!fl.length) lists.append(h("p", { class: "locmsg" }, "Add a friend by their ID or QR code. Then tap them at the bottom of the globe to see their runs next to yours."));
-  for (const f of fl) {
-    const right = f.status === "incoming"
-      ? h("button", { class: "btn btn--primary fr-small", onclick: async e => { e.target.disabled = true; try { await FR.befriend(f); toast(`You and @${f.handle} are friends.`); } catch { toast("Couldn't accept. Try again."); } await FR.loadFriends(true).catch(() => {}); refreshFriendsUI(); openIdSheet(); } }, "Accept")
-      : h("span", { class: "fr-status" }, f.status === "sent" ? "Request sent" : "Friends");
-    lists.append(h("div", { class: "fr-row fr-row--line" }, avatar(f), h("div", null, h("b", null, "@" + f.handle), f.name ? h("small", null, f.name) : null), right));
+  for (const f of (FR.friends || []).filter(x => x.status === "incoming")) {
+    host.append(h("div", { class: "fr-invite" }, h("div", { class: "fr-row" }, avatar(f), h("div", null, h("b", null, `@${f.handle} wants to be friends`), f.name ? h("small", null, f.name) : null),
+      h("button", { class: "btn btn--primary fr-small", onclick: async ev => { ev.target.disabled = true; try { await FR.befriend(f); toast(`You and @${f.handle} are friends.`); } catch { toast("Couldn't accept. Try again."); } await FR.loadFriends(true).catch(() => {}); refreshFriendsUI(); reopen(); } }, "Accept"))));
   }
 }
 function showFriendBanner() {
@@ -535,7 +528,7 @@ function showFriendBanner() {
   const item = FR.inbox[0], inc = (FR.friends || []).find(f => f.status === "incoming");
   const text = item ? `@${item.p.handle} added you to a run` : inc ? `@${inc.handle} wants to be friends` : null;
   if (!text) return;
-  const b = h("button", { class: "fr-banner", id: "frBanner", onclick: () => { b.remove(); openIdSheet(); } }, avatar(item ? item.p : inc), h("span", null, text), h("b", null, "Review"));
+  const b = h("button", { class: "fr-banner", id: "frBanner", onclick: () => { b.remove(); openFriendPicker({}); } }, avatar(item ? item.p : inc), h("span", null, text), h("b", null, "Review"));
   document.body.append(b); setTimeout(() => b.remove(), 9000);
 }
 function refreshFriendsUI() {
@@ -566,7 +559,7 @@ async function openLinkPicker(item) {
   card.append(list,
     h("button", { class: "btn btn--quiet", style: "max-width:none;margin-top:12px", onclick: () => { closeSheet("#addSheet"); startAdd(); } }, "Add my run first"),
     h("button", { class: "linkbtn", style: "display:block;margin-top:8px", onclick: () => pick(null) }, "I didn't record it, just add them as a friend"),
-    h("button", { class: "linkbtn", style: "display:block", onclick: openIdSheet }, "Back"));
+    h("button", { class: "linkbtn", style: "display:block", onclick: () => openFriendPicker({}) }, "Back"));
 }
 
 /* --- add a friend (to a run, to the finish screen, or just as a friend) --- */
@@ -624,12 +617,16 @@ async function openFriendPicker(ctx = {}) {
       h("button", { class: "btn btn--primary", type: "submit" }, "Add"),
       h("button", { class: "btn btn--quiet", type: "button", onclick: () => openScanner(id => { input.value = id; submit(); }) }, h("span", { class: "btn__ic", html: ICON_SCAN }), "Scan QR")));
   form.addEventListener("submit", e => { e.preventDefault(); submit(); });
-  card.replaceChildren(sheetHead(toRun ? "Add a friend to this run" : "Add a friend", toRun ? "You'll see their stats next to yours." : null), form, results, msg);
+  const requests = h("div", { class: "fr-requests" });
+  card.replaceChildren(sheetHead(toRun ? "Add a friend to this run" : "Add a friend", toRun ? "You'll see their stats next to yours." : null), requests, form, results, msg);
   try {
     await FR.loadFriends();
+    if (!toRun) await renderRequests(requests, () => openFriendPicker(ctx));
     const fl = (FR.friends || []).filter(f => f.status !== "incoming" && !(add.crew || []).some(c => c.handle === f.handle && ctx.pending));
     if (fl.length) card.append(h("h3", { class: "fr-h" }, "Your friends"),
-      h("div", { class: "fr-quick" }, ...fl.map(f => h("button", { class: "fr-pill", onclick: () => pick(f) }, avatar(f, 26), "@" + f.handle))));
+      h("div", { class: "fr-quick" }, ...fl.map(f => toRun || f.status === "friends"
+        ? h(toRun ? "button" : "span", { class: "fr-pill", onclick: toRun ? () => pick(f) : null }, avatar(f, 26), "@" + f.handle)
+        : h("span", { class: "fr-pill fr-pill--sent" }, avatar(f, 26), "@" + f.handle, h("small", null, "sent")))));
   } catch {}
   if (ctx.pending || ctx.back) card.append(h("button", { class: "linkbtn", style: "display:block;margin-top:14px", onclick: goBack }, "Back"));
   openSheet("#addSheet");
@@ -737,6 +734,6 @@ function friendChips(host) {
     });
     host.append(b);
   }
-  host.append(h("button", { class: "chip fr-chip fr-chip--add", onclick: openIdSheet, "aria-label": fl.length ? "Add friends" : "Add friends to see their runs here" },
+  host.append(h("button", { class: "chip fr-chip fr-chip--add", onclick: () => openFriendPicker({}), "aria-label": fl.length ? "Add friends" : "Add friends to see their runs here" },
     h("span", { class: "dot fr-dot fr-dot--add", html: ICON_PEOPLE }), fl.length ? "Add" : "Add friends to see their runs"));
 }

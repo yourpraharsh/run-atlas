@@ -198,6 +198,9 @@ function renderTrack() {
   R.className = "runscreen " + (T.view === "stats" && running ? "view-stats" : "view-map");
   const rcb = document.getElementById("trackRecenter"); if (rcb) rcb.style.display = T.view === "stats" && running ? "none" : "";
   R.replaceChildren();
+  let scrim = document.getElementById("rsScrim");
+  if (T.phase === "ready" && !T.error) { if (!scrim) document.body.append(h("div", { class: "rs-scrim", id: "rsScrim", "aria-hidden": "true", onclick: () => endTracking() })); }
+  else if (scrim) scrim.remove();
   if (T.error) {
     const msg = T.error === "denied" ? (window.claude ? "This preview can't use your location. Tracking works in the hosted app and the phone app." : DEV.native ? "Location permission is off. Allow location for Run Atlas in Settings, then try again." : "Location is turned off for this page. Allow location in your browser settings, then try again.")
       : T.error === "unsupported" ? "This browser can't share your location." : "No GPS signal yet. Step outside or near a window.";
@@ -222,8 +225,8 @@ function renderTrack() {
       h("div", null, h("b", null, "–"), h("span", null, "pace /km"))));
     const opt = (key, label) => h("button", { class: "rs-opt", "aria-pressed": String(!!T.opts[key]), onclick: () => { T.opts[key] = !T.opts[key]; saveOpts(); renderTrack(); } }, label);
     R.append(h("button", { class: "rs-start", id: "tpStart", disabled: !T.fix || T.fix.acc > 50, onclick: beginCountdown }, !T.fix ? "Waiting for GPS…" : T.fix.acc > 50 ? "GPS too weak" : "Start run"),
-      h("div", { class: "rs-opts" }, opt("voice", "Voice updates"), opt("autoPause", "Auto-pause")),
-      h("button", { class: "rs-discard", style: "color:#93A5B8", onclick: () => endTracking() }, "Cancel"));
+      h("button", { class: "rs-cancel", onclick: () => endTracking() }, "Cancel"),
+      h("div", { class: "rs-opts" }, opt("voice", "Voice updates"), opt("autoPause", "Auto-pause")));
     R.append(h("p", { class: "rs-note" }, DEMO ? "Demo run: simulated GPS around Cubbon Park at 10× speed, so a km takes about 30 seconds. Tracking with your real location works in the phone app and on the website."
       : DEV.native ? "Tracking keeps going with the screen locked." : "In a browser, keep this screen open while you run."));
   } else if (running && T.view === "stats") {
@@ -425,6 +428,7 @@ function stopSensors() {
 function endTracking(silent) {
   stopSensors(); T.phase = "off"; snapshotTrack();
   const R = document.getElementById("runScreen"); if (R) R.remove();
+  document.getElementById("rsScrim")?.remove();
   const rc = document.getElementById("trackRecenter"); if (rc) rc.remove();
   if (silent) return;
   state.mode = "globe"; state.placeId = null;
@@ -437,6 +441,7 @@ function finishTracking() {
   }
   if (T.opts.voice) DEV.say(`Run finished. ${T.dist.toFixed(2)} kilometres.`);
   stopSensors(); T.phase = "summary"; try { localStorage.removeItem(TRACK_KEY); } catch {}
+  document.getElementById("rsScrim")?.remove();
   const R = document.getElementById("runScreen"); if (R) R.remove();
   const rc = document.getElementById("trackRecenter"); if (rc) rc.remove();
   // GPS points to a stored route (km east/north of the start), simplified to about 3 m
