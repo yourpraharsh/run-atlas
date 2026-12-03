@@ -1,0 +1,58 @@
+name: Build and deploy
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/deploy.yml", "src/**", "scripts/**"]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency: { group: pages, cancel-in-progress: false }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack uploaded source
+        run: |
+          if [ -d .github/upload ]; then
+            cat .github/upload/p*.txt | tr -d '\n\r ' | base64 -d | gunzip > /tmp/src.tar
+            echo "c8d07b4a0c85b53f98c89a04e5a67b018174e2e971daf3ca2470c8d2d2334bd1  /tmp/src.tar" | sha256sum -c -
+            tar -xf /tmp/src.tar
+            git rm -rq .github/upload
+            git add README.md src scripts
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Add Run Atlas source"
+            git push
+          fi
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Build map data and page
+        run: |
+          set -euo pipefail
+          npm i --no-save --no-audit --no-fund world-atlas@2.0.2 all-the-cities@3.1.0 mapshaper@0.6.102
+          pip install -q shapely==2.1.2
+          NE=https://raw.githubusercontent.com/nvkelso/natural-earth-vector/ca96624a56bd078437bca8184e78163e5039ad19/geojson
+          mkdir -p ne data
+          for f in ne_10m_admin_0_countries_ind ne_10m_lakes ne_10m_rivers_lake_centerlines ne_10m_roads; do curl -fsSL "$NE/$f.geojson" -o "ne/$f.geojson"; done
+          curl -fsSL https://raw.githubusercontent.com/nehalgajraj/bangaloreTraffic/592ef0dd5c19b0eed9d2d3b0f8e3f5a4021b86de/pipeline/roads.json -o roads.json
+          cp node_modules/world-atlas/countries-110m.json data/world110.json
+          cp node_modules/world-atlas/countries-50m.json data/world50.json
+          npx mapshaper -i node_modules/world-atlas/land-10m.json -simplify 20% -o land10raw.json format=topojson quantization=200000
+          python3 scripts/land_fix.py land10raw.json data/land10.json
+          node scripts/cities.js data/cities.json
+          python3 scripts/india.py ne data/india.json
+          python3 scripts/blr.py roads.json data/blr.json
+          python3 scripts/build_pages.py data _site
+          sha256sum data/* _site/index.html
+          if [ -d .github/upload ] || git log -1 --format=%s | grep -q "Add Run Atlas source"; then
+            echo "bd6562878d9eb90a4fc8f9cdd6f32e86e92d497a53ab04698e6f011aee5611e7  _site/index.html" | sha256sum -c -
+          fi
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: _site }
+      - id: deploy
+        uses: actions/deploy-pages@v4
