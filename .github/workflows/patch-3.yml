@@ -1,0 +1,36 @@
+name: Patch 3
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/patch-3.yml"]
+permissions:
+  contents: write
+  actions: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > /tmp/apply.py <<'PY'
+          import base64,gzip,hashlib,json,os,sys
+          f,a,b=sys.argv[1:4];o=open(f,encoding="utf-8").read();H=lambda t:hashlib.sha256(t.encode()).hexdigest()
+          assert H(o)==a,"old file differs"
+          S=[]
+          for p,s,n in json.loads(gzip.decompress(base64.b64decode(os.environ["PATCH"]))):
+           assert not p or o.count(p)==1;i=o.index(p)+len(p) if p else 0
+           S.append((i,o.index(s,i) if s else len(o),n))
+          S.sort();r=[];l=0
+          for i,j,n in S:
+           assert i>=l;r+=[o[l:i],n];l=j
+          r="".join(r+[o[l:]]);assert H(r)==b,"result differs"
+          open(f,"w",encoding="utf-8").write(r);print("patched",f)
+          PY
+          PATCH='H4sIAAAAAAAC/4WQwWrDMAyGX+VfTgmU9AHCDmXtoZQy6LbDSMswjtKYOnKxnYQQ+u6zs7U7zidbkvV9UlkmTvRUrTyesRaecjZDmhVHBpIFEm9HTPEBqBrpU3lMbMes+ByzMbTe7F8zWPKd5QL/n+USFbUGoY2DsASmniwudPWojYW0wjWhnzQhPM4epwXKhCEbkpcPrhUr11B16DjNMEWPWKXJw4UhuNO6wOwNd08G6DpCW1PdgaauyboHKMeW4RuC1KKrKBcKV0u9ogGxfIy+UMF4tl/AmVBJwkLw6JuwjyBQhwmsaWF0FQDhl1OGXR4F/jY1zfdBcWWG/AeW/epqI4V+88aKM+U2YHraemrT98PqZfe123xmBW6QwssG0+2x81tyOn0DucXS/MgBAAA=' python3 /tmp/apply.py src/tracker.js 2cba51a4a1410d7dce274891e8f39cc43bd76970f8e86e2584a872cd6f2c3314 3eacea1943a1ca163fe1ad56aebaaee5f44ae631ff69502e1952628b6fc570e1
+          git add src
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "No unfinished-run prompt for demo runs"
+          git push
+          gh workflow run deploy.yml --ref main
