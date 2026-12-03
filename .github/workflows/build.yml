@@ -1,0 +1,48 @@
+name: Build site and app
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/build.yml", "src/**", "scripts/**", "app/**", "supabase/**"]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency: { group: build, cancel-in-progress: false }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack uploaded files
+        run: |
+          if [ -d .github/upload ]; then
+            cat .github/upload/p*.txt | tr -d '\n\r ' | base64 -d | gunzip > /tmp/up.tar
+            echo "92d5ba91fb6f73833b96fd2a85fce85d2d59f33fc1eea5cc3661fe60e1734b2a  /tmp/up.tar" | sha256sum -c -
+            tar -xf /tmp/up.tar
+            if [ -f patches/apply.sh ]; then bash patches/apply.sh; rm -rf patches; fi
+            git rm -rq .github/upload
+            git add -A
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Android app build, accounts via Supabase"
+            git push
+          fi
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Build map data, website and Android app
+        run: bash scripts/ci_build.sh
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: _site }
+      - id: deploy
+        uses: actions/deploy-pages@v4
+      - name: Publish the app
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release create "app-${{ github.run_number }}" RunAtlas.apk --target main --latest \
+            --title "Run Atlas for Android (build ${{ github.run_number }})" \
+            --notes "Download RunAtlas.apk on your phone, open it and allow installing from your browser. Installs over earlier builds."
