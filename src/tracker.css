@@ -297,3 +297,5 @@
 /* Empty state: every button runs the full width of the card */
 .empty .actions { flex-direction: column; }
 .empty .actions .btn { width: 100%; max-width: none; flex: none; }
+.fr-remove { width: 100%; max-width: none; }
+.fr-remove + .locmsg { margin-top: 12px; }

@@ -139,3 +139,18 @@ drop policy if exists "answer my tag" on run_participants;
 create policy "answer my tag" on run_participants for update to authenticated using (user_id = auth.uid())
   with check (user_id = auth.uid() and (linked_run_id is null or exists (select 1 from runs r2 where r2.id = linked_run_id and r2.user_id = auth.uid())));
 grant update on run_participants to authenticated;
+
+-- Adding a friend (typing their ID or scanning their QR) makes you both friends at once; no requests (December 2026). Safe to run again.
+create or replace function befriend(other uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null or other is null or other = auth.uid() then raise exception 'not allowed'; end if;
+  if not exists (select 1 from profiles where id = other) then raise exception 'no such runner'; end if;
+  update friendships set status = 'accepted'
+    where (requester = auth.uid() and addressee = other) or (requester = other and addressee = auth.uid());
+  if not found then insert into friendships (requester, addressee, status) values (auth.uid(), other, 'accepted'); end if;
+end $$;
+revoke execute on function befriend(uuid) from public, anon;
+grant execute on function befriend(uuid) to authenticated;
+-- Requests already sent become friendships
+update friendships set status = 'accepted' where status = 'pending';

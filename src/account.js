@@ -177,7 +177,7 @@ const ICON_PRIVATE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 const ICON_GLOBE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.7 5.6 3.7 9s-1.2 6.4-3.7 9c-2.5-2.6-3.7-5.6-3.7-9S9.5 5.6 12 3z"/></svg>';
 
 const FR = {
-  friends: null,          // [{id, handle, name, status: "friends" | "sent" | "incoming", color}]
+  friends: null,          // [{id, handle, name, status: "friends", color}]: adding someone makes you both friends straight away
   inbox: [],              // runs friends added me to that I haven't answered
   shown: new Set(),       // friend ids whose runs are on the map
   runsOf: new Map(),      // friend id -> their runs (each marked with .friend)
@@ -245,7 +245,7 @@ const FR = {
     const profs = await this.profiles((data || []).map(f => f.requester === me ? f.addressee : f.requester));
     this.friends = (data || []).map((f, i) => {
       const other = f.requester === me ? f.addressee : f.requester, p = profs.get(other) || { id: other, handle: "runner" };
-      return { ...p, status: f.status === "accepted" ? "friends" : f.requester === me ? "sent" : "incoming", color: FRIEND_COLORS[i % FRIEND_COLORS.length] };
+      return { ...p, status: "friends", color: FRIEND_COLORS[i % FRIEND_COLORS.length] };
     });
     return this.friends;
   },
@@ -270,21 +270,20 @@ const FR = {
     const { data } = await ACCOUNT.sb.from("profiles").select("id,handle,name").ilike("handle", prefix.replace(/[\\%_]/g, c => "\\" + c) + "%").neq("id", ACCOUNT.user.id).limit(6);
     return data || [];
   },
-  async befriend(p) {     // sends a request, or accepts theirs; returns "friends" or "sent"
+  async befriend(p) {     // scanning or typing someone's ID makes you both friends; no requests to accept
     if (this.mode() !== "cloud") return "friends";
-    const me = ACCOUNT.user.id, sb = ACCOUNT.sb;
-    if (p.id === me) throw { code: "self" };
-    const { data } = await sb.from("friendships").select("requester,addressee,status").or(`and(requester.eq.${me},addressee.eq.${p.id}),and(requester.eq.${p.id},addressee.eq.${me})`);
-    const row = (data || [])[0];
-    if (row && row.status === "accepted") return "friends";
-    if (row && row.requester === p.id) {
-      const { error } = await sb.from("friendships").update({ status: "accepted" }).eq("requester", p.id).eq("addressee", me);
-      if (error) throw error; this.friends = null; return "friends";
-    }
-    if (row) return "sent";
-    const { error } = await sb.from("friendships").insert({ requester: me, addressee: p.id });
-    if (error && !/duplicate/i.test(error.message)) throw error;
-    this.friends = null; return "sent";
+    if (p.id === ACCOUNT.user.id) throw { code: "self" };
+    const { error } = await ACCOUNT.sb.rpc("befriend", { other: p.id });
+    if (error) throw error;
+    this.friends = null; return "friends";
+  },
+  async unfriend(f) {
+    this.shown.delete(f.id); this.saveShown(); this.runsOf.delete(f.id);
+    if (this.mode() === "demo") { this.friends = (this.friends || []).filter(x => x.id !== f.id); return; }
+    const me = ACCOUNT.user.id;
+    const { error } = await ACCOUNT.sb.from("friendships").delete().or(`and(requester.eq.${me},addressee.eq.${f.id}),and(requester.eq.${f.id},addressee.eq.${me})`);
+    if (error) throw error;
+    this.friends = null; await this.loadFriends(true);
   },
 
   /* --- friends' runs on the map --- */
@@ -341,7 +340,7 @@ const FR = {
       linked_run_id: linked ? linked.id : null, status: linked ? "accepted" : "tagged" });
     if (error) throw error;
     this.crewCache.delete(run.id);
-    return linked ? "linked" : rel === "friends" ? "waiting_run" : "waiting_accept";
+    return linked ? "linked" : "waiting_run";
   },
   async untag(run, c) {
     if (this.mode() === "demo") {
@@ -373,7 +372,7 @@ const FR = {
       const lr = x.linked_run_id && runs.get(x.linked_run_id), p = { ...(profs.get(x.user_id) || { handle: "runner" }), color: col(x.user_id) };
       const fr = (this.friends || []).find(f => f.id === x.user_id);
       out.push({ p, uid: x.user_id, mine: true, run: lr || null,
-        status: lr ? "linked" : x.status === "declined" ? "declined" : fr && fr.status === "sent" ? "waiting_accept" : "waiting" });
+        status: lr ? "linked" : x.status === "declined" ? "declined" : "waiting" });
     }
     for (const x of b.data || []) {
       const tr = runs.get(x.run_id); if (!tr || out.some(o => o.uid === x.tagged_by)) continue;
@@ -390,7 +389,7 @@ const FR = {
     await this.loadFriends(true).catch(() => {});
     return this.inbox;
   },
-  pending() { return this.inbox.length + (this.friends || []).filter(f => f.status === "incoming").length; },
+  pending() { return this.inbox.length; },
   async answer(item, myRunId) {     // myRunId: a run id, null for "accept but no run", undefined to decline
     const me = ACCOUNT.user.id;
     if (myRunId !== undefined && item.p.id) await this.befriend(item.p);
@@ -518,17 +517,12 @@ async function renderRequests(host, reopen) {
         h("button", { class: "btn btn--primary", onclick: () => openLinkPicker(item) }, "Pick my run"),
         h("button", { class: "btn btn--quiet", onclick: async () => { try { await FR.answer(item); toast("Removed."); } catch { toast("Couldn't update. Try again."); } refreshFriendsUI(); reopen(); } }, "Not me"))));
   }
-  for (const f of (FR.friends || []).filter(x => x.status === "incoming")) {
-    host.append(h("div", { class: "fr-invite" }, h("div", { class: "fr-row" }, avatar(f), h("div", null, h("b", null, `@${f.handle} wants to be friends`), f.name ? h("small", null, f.name) : null),
-      h("button", { class: "btn btn--primary fr-small", onclick: async ev => { ev.target.disabled = true; try { await FR.befriend(f); toast(`You and @${f.handle} are friends.`); } catch { toast("Couldn't accept. Try again."); } await FR.loadFriends(true).catch(() => {}); refreshFriendsUI(); reopen(); } }, "Accept"))));
-  }
 }
 function showFriendBanner() {
   document.getElementById("frBanner")?.remove();
-  const item = FR.inbox[0], inc = (FR.friends || []).find(f => f.status === "incoming");
-  const text = item ? `@${item.p.handle} added you to a run` : inc ? `@${inc.handle} wants to be friends` : null;
-  if (!text) return;
-  const b = h("button", { class: "fr-banner", id: "frBanner", onclick: () => { b.remove(); openFriendPicker({}); } }, avatar(item ? item.p : inc), h("span", null, text), h("b", null, "Review"));
+  const item = FR.inbox[0];
+  if (!item) return;
+  const b = h("button", { class: "fr-banner", id: "frBanner", onclick: () => { b.remove(); openFriendPicker({}); } }, avatar(item.p), h("span", null, `@${item.p.handle} added you to a run`), h("b", null, "Review"));
   document.body.append(b); setTimeout(() => b.remove(), 9000);
 }
 function refreshFriendsUI() {
@@ -578,13 +572,13 @@ async function openFriendPicker(ctx = {}) {
       if (ctx.run) {
         msg.className = "locmsg"; msg.textContent = `Adding @${p.handle}…`;
         const res = await FR.tag(ctx.run, p);
-        toast(res === "linked" ? `Added @${p.handle}. Compare below.` : res === "waiting_run" ? `Added @${p.handle}. Their stats show once they pick their run.` : `Sent @${p.handle} a friend request. Their stats show once they accept.`);
+        toast(res === "linked" ? `Added @${p.handle}. Compare below.` : `Added @${p.handle}. Their stats show once they pick their run.`);
         closeSheet("#addSheet"); FR.crewCache.delete(ctx.run.id);
         const cur = findRun(ctx.run.id); if (cur && state.runId === cur.id) renderRunPanel(cur);
         return;
       }
-      const res = await FR.befriend(p); await FR.loadFriends(true).catch(() => {});
-      toast(res === "friends" ? `You and @${p.handle} are friends.` : `Friend request sent to @${p.handle}.`);
+      await FR.befriend(p); await FR.loadFriends(true).catch(() => {});
+      toast(`You and @${p.handle} are now friends.`);
       refreshFriendsUI(); goBack();
     } catch (e) { msg.className = "err"; msg.textContent = e && e.code === "self" ? "That's your own ID." : "Couldn't add them. Check your connection and try again."; }
     finally { busy = false; }
@@ -621,11 +615,9 @@ async function openFriendPicker(ctx = {}) {
   try {
     await FR.loadFriends();
     if (!toRun) await renderRequests(requests, () => openFriendPicker(ctx));
-    const fl = (FR.friends || []).filter(f => f.status !== "incoming" && !(add.crew || []).some(c => c.handle === f.handle && ctx.pending));
+    const fl = (FR.friends || []).filter(f => !(add.crew || []).some(c => c.handle === f.handle && ctx.pending));
     if (fl.length) card.append(h("h3", { class: "fr-h" }, "Your friends"),
-      h("div", { class: "fr-quick" }, ...fl.map(f => toRun || f.status === "friends"
-        ? h(toRun ? "button" : "span", { class: "fr-pill", onclick: toRun ? () => pick(f) : null }, avatar(f, 26), "@" + f.handle)
-        : h("span", { class: "fr-pill fr-pill--sent" }, avatar(f, 26), "@" + f.handle, h("small", null, "sent")))));
+      h("div", { class: "fr-quick" }, ...fl.map(f => h("button", { class: "fr-pill", type: "button", onclick: toRun ? () => pick(f) : () => openFriendSheet(f, () => openFriendPicker(ctx)) }, avatar(f, 26), "@" + f.handle))));
   } catch {}
   openSheet("#addSheet");
   if (ctx.prefill) submit(); else setTimeout(() => input.focus(), 60);
@@ -692,7 +684,7 @@ function friendsSection(r) {
     for (const c of list) {
       if (c.run) { host.append(compareCard(r, c)); continue; }
       host.append(h("div", { class: "rp-card fr-card" }, h("div", { class: "fr-row" }, avatar(c.p),
-        h("div", null, h("b", null, "@" + c.p.handle), h("small", null, c.status === "declined" ? "Said they weren't on this run." : c.status === "waiting_accept" ? "Waiting for them to accept your friend request." : "Waiting for them to pick their run.")),
+        h("div", null, h("b", null, "@" + c.p.handle), h("small", null, c.status === "declined" ? "Said they weren't on this run." : "Waiting for them to pick their run.")),
         h("button", { class: "fr-x", "aria-label": `Remove @${c.p.handle} from this run`, html: ICON_X, onclick: async () => { try { await FR.untag(r, c); renderRunPanel(findRun(r.id) || r); } catch { toast("Couldn't remove. Try again."); } } }))));
     }
     host.append(addBtn);
@@ -709,6 +701,19 @@ function visibilityRow(r) {
       h("button", { "aria-pressed": String(pub), onclick: () => set("public") }, "Public"),
       h("button", { "aria-pressed": String(!pub), onclick: () => set("private") }, "Private")));
 }
+// A friend's sheet: who they are, and removing them
+function openFriendSheet(f, back) {
+  const card = $("#addCard");
+  const remove = h("button", { class: "btn btn--danger btn--wide fr-remove", type: "button" }, "Remove friend");
+  const note = h("p", { class: "locmsg", role: "status" }, `You won't see each other's runs any more. You can add @${f.handle} again any time.`);
+  remove.addEventListener("click", async () => {
+    remove.disabled = true;
+    try { await FR.unfriend(f); toast(`Removed @${f.handle}.`); closeSheet("#addSheet"); refreshFriendsUI(); }
+    catch { remove.disabled = false; note.className = "err"; note.textContent = "Couldn't remove them. Check your connection and try again."; }
+  });
+  card.replaceChildren(sheetHead("@" + f.handle, f.name || null, back || null), remove, note);
+  openSheet("#addSheet");
+}
 function friendChips(host) {
   const fl = (FR.friends || []).filter(f => f.status === "friends");
   for (const f of fl) {
@@ -716,7 +721,13 @@ function friendChips(host) {
     const b = h("button", { class: "chip fr-chip" + (on ? " is-on" : ""), "aria-pressed": String(on), style: on ? `border-color:${f.color}` : "",
       "aria-label": `${on ? "Hide" : "Show"} @${f.handle}'s runs on the map` },
       h("span", { class: "dot fr-dot", style: `background:${f.color}` }, on ? h("span", { html: ICON_CHECK }) : FR.initial(f)), "@" + f.handle, n != null ? h("i", null, n) : null);
+    let held = false, timer = 0;          // press and hold (or right-click) a friend to manage them
+    const cancel = () => clearTimeout(timer);
+    b.addEventListener("pointerdown", () => { held = false; cancel(); timer = setTimeout(() => { held = true; if (navigator.vibrate) navigator.vibrate(15); openFriendSheet(f); }, 500); });
+    for (const ev of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(ev, cancel);
+    b.addEventListener("contextmenu", e => { e.preventDefault(); cancel(); held = true; openFriendSheet(f); });
     b.addEventListener("click", async () => {
+      if (held) { held = false; return; }
       b.disabled = true;
       let nowOn = false;
       try { nowOn = await FR.toggle(f); } catch { toast(`Couldn't load @${f.handle}'s runs. Try again.`); }
