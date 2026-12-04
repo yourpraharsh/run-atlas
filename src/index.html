@@ -1345,9 +1345,22 @@ function buildPlaces(runs) {
     return g;
   }).sort((a, b) => b.runs.length - a.runs.length);
 }
+// Spots you can tap in a city. Yours group runs within 500 m; a friend's run joins your spot only
+// only when it started at exactly the same spot as one of yours (within 30 m), otherwise it's their own spot.
+const SAME_SPOT_KM = 0.03;
 function buildSpots(place) {
-  const ordered = place.runs.slice().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-  return cluster(ordered, 0.5).map(g => {
+  const byAge = list => list.slice().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  const mine = place.runs.filter(r => !r.friend), theirs = place.runs.filter(r => r.friend);
+  const spots = cluster(byAge(mine), 0.5);
+  const near = (a, b) => num(a.lat) != null && num(b.lat) != null && haversineKm(a.lat, a.lng, b.lat, b.lng) <= SAME_SPOT_KM;
+  const left = [];
+  for (const r of theirs) {
+    const s = spots.find(g => g.runs.some(m => !m.friend && near(m, r)));
+    if (s) s.runs.push(r); else left.push(r);
+  }
+  const owners = [...new Set(left.map(r => r.friend.id))];
+  for (const id of owners) spots.push(...cluster(byAge(left.filter(r => r.friend.id === id)), 0.5));
+  return spots.map(g => {
     g.id = "s_" + g.runs[0].id;
     g.name = mode(g.runs.map(r => r.place)) || place.name;
     g.runs.sort(runSort);
@@ -1925,7 +1938,10 @@ function renderCity() {
     return { kind: "spot", id: "m_" + g.runs[0].id, lat: g.lat, lng: g.lng, label: name, count: g.runs.length,
       selected: s && s.id === state.spotId, pop: g.runs.some(r => r.id === state.popRunId),
       aria: `${name}, ${g.runs.length} ${g.runs.length === 1 ? "run" : "runs"}`,
-      onClick: () => { state.spotId = s && state.spotId !== s.id ? s.id : null; renderCity(); } };
+      onClick: () => {                    // one run here: open it; several: list just those
+        if (s && s.runs.length === 1) { openRun(s.runs[0].id); return; }
+        state.spotId = s && state.spotId !== s.id ? s.id : null; renderCity();
+      } };
   });
   let slot = 0;
   for (const id of FR.shown) {
