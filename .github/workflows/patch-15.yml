@@ -1,0 +1,27 @@
+name: Patch 15
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/patch-15.yml"]
+permissions:
+  contents: write
+  actions: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply UX update
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          set -euo pipefail
+          cat .github/upload/p*.txt | tr -d '\n\r ' | base64 -d | gunzip > /tmp/up.tar
+          echo "06af46985791174381f9af35528fa7d2eec8ebb520430e892b7efafc628578ae  /tmp/up.tar" | sha256sum -c -
+          tar -xf /tmp/up.tar
+          bash patches/apply.sh
+          rm -rf patches
+          git rm -rq .github/upload
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "City: your spot lists friends only at the exact same spot; one-run spots open the run"
+          git push
+          gh workflow run build.yml --ref main
