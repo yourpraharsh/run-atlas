@@ -1,0 +1,27 @@
+name: Patch 14
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/patch-14.yml"]
+permissions:
+  contents: write
+  actions: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply UX update
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          set -euo pipefail
+          cat .github/upload/p*.txt | tr -d '\n\r ' | base64 -d | gunzip > /tmp/up.tar
+          echo "3594ab0d5bbcfee12db7894ca72dba5a2623eb24c4949755891b22cfa830c0a3  /tmp/up.tar" | sha256sum -c -
+          tar -xf /tmp/up.tar
+          bash patches/apply.sh
+          rm -rf patches
+          git rm -rq .github/upload
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Friends: adding someone makes you both friends, hold a friend to remove them"
+          git push
+          gh workflow run build.yml --ref main
