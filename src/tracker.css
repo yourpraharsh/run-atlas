@@ -287,3 +287,14 @@
   #topCity .placehead { pointer-events: none; padding-right: 56px; }
   #cityClose { position: absolute; top: 26px; right: 22px; }
 }
+/* Web: the home controls sit on the left, like the place and run panels */
+@media (min-width: 760px) {
+  .bottombar { left: 16px; right: auto; width: 400px; padding-bottom: 16px; }
+  .bottombar .chips { padding: 4px 0; flex-wrap: wrap; overflow: visible; }
+  .bottombar .empty { margin: 0; width: 100%; max-width: none; align-self: stretch; box-sizing: border-box; }
+  .bottombar .addrow { padding: 0; justify-content: stretch; }
+  .bottombar .addrow .btn--primary { max-width: none; }
+}
+/* Empty state: every button runs the full width of the card */
+.empty .actions { flex-direction: column; }
+.empty .actions .btn { width: 100%; max-width: none; flex: none; }

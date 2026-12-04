@@ -1879,7 +1879,7 @@ function renderWorld() {
   const has = Store.runs.length > 0;
   $("#empty").hidden = has; $("#addRow").hidden = !has;
   $("#sampleEmpty").hidden = Store.kind === "cloud";
-  const chips = $("#chips"); chips.replaceChildren(); chips.hidden = !has;
+  const chips = $("#chips"); chips.replaceChildren(); chips.hidden = !has && FR.mode() === "off";   // friends show even before your first run
   if (FR.mode() !== "off") friendChips(chips);          // friends: tap to show their runs on the map
   else for (const p of state.places) {
     chips.append(h("button", { class: "chip", onclick: () => goPlace(p.id), "aria-label": `${p.name}, ${p.runs.length} runs` },
