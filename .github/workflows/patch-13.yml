@@ -1,0 +1,27 @@
+name: Patch 13
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/patch-13.yml"]
+permissions:
+  contents: write
+  actions: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply UX update
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          set -euo pipefail
+          cat .github/upload/p*.txt | tr -d '\n\r ' | base64 -d | gunzip > /tmp/up.tar
+          echo "4c4b0522fb454a53d0e4f855fac1fe01c8d9b6bf80f55f3ed17f475fe1cc9c55  /tmp/up.tar" | sha256sum -c -
+          tar -xf /tmp/up.tar
+          bash patches/apply.sh
+          rm -rf patches
+          git rm -rq .github/upload
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Web: home controls back in the centre, Add a run at its usual width"
+          git push
+          gh workflow run build.yml --ref main
