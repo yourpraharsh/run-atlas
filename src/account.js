@@ -13,16 +13,60 @@ const ACCOUNT = {
   async start() {
     await this.loadConfig();
     if (!this.on) return;
+    // Read what an email link brought us before Supabase takes the tokens out of the address
+    const hp = new URLSearchParams(location.hash.replace(/^#/, "") || location.search.replace(/^\?/, ""));
+    const recovering = hp.get("type") === "recovery";
+    const linkErr = hp.get("error_code") || hp.get("error");
+    if (linkErr) history.replaceState(null, "", location.pathname);
     this.sb = window.RACloud.createClient(this.cfg.supabaseUrl, this.cfg.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
     const { data } = await this.sb.auth.getSession();
     this.user = data.session ? data.session.user : null;
-    if (!this.user) await this.gate();
+    if (this.user && recovering) await this.newPassword();
+    if (!this.user) await this.gate(linkErr ? (/expired|invalid|denied/i.test(linkErr + (hp.get("error_description") || ""))
+      ? "That link has expired or was already used. Enter your email and tap Forgot password to get a new one."
+      : "That link didn't work. Enter your email and tap Forgot password to get a new one.") : null);
     await this.ensureProfile();
     this.sb.auth.onAuthStateChange((ev, session) => { if (ev === "SIGNED_OUT") location.reload(); if (session) this.user = session.user; });
   },
+  // Where links in emails (confirm sign-up, reset password) send people: this page on the web, the website from the phone app
+  linkUrl() {
+    const web = /^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+    return web ? location.origin + location.pathname : (this.cfg.siteUrl || "https://yourpraharsh.github.io/run-atlas/");
+  },
+  // After opening a password reset link: choose a new password, then carry on into the app
+  newPassword() {
+    return new Promise(resolve => {
+      document.getElementById("boot")?.remove();
+      const wrap = h("div", { class: "authgate", role: "dialog", "aria-labelledby": "npTitle" });
+      const pass = h("input", { type: "password", id: "npPass", autocomplete: "new-password", placeholder: "At least 8 characters", minlength: 8, required: true });
+      const again = h("input", { type: "password", id: "npAgain", autocomplete: "new-password", placeholder: "Type it again", minlength: 8, required: true });
+      const msg = h("p", { class: "locmsg", role: "status" });
+      const btn = h("button", { class: "btn btn--primary", type: "submit", style: "max-width:none" }, "Save new password");
+      const form = h("form", { class: "authform", novalidate: true },
+        h("div", { class: "field" }, h("label", { for: "npPass" }, "New password"), pass),
+        h("div", { class: "field" }, h("label", { for: "npAgain" }, "Confirm new password"), again), msg, btn);
+      const say = (t, err) => { msg.className = err ? "err" : "locmsg"; msg.setAttribute("role", err ? "alert" : "status"); msg.textContent = t; };
+      form.addEventListener("submit", async e => {
+        e.preventDefault();
+        if (pass.value.length < 8) return say("Use a password of at least 8 characters.", true);
+        if (pass.value !== again.value) return say("The two passwords don't match.", true);
+        btn.disabled = true; btn.textContent = "Saving…";
+        const { error } = await this.sb.auth.updateUser({ password: pass.value });
+        if (error) {
+          btn.disabled = false; btn.textContent = "Save new password";
+          return say(/same|different/i.test(error.message) ? "Pick a password different from your old one." : /network|fetch/i.test(error.message) ? "Can't reach the server. Check your connection." : "Couldn't save it. Try again.", true);
+        }
+        wrap.remove(); resolve();
+        setTimeout(() => { try { toast("New password saved. You're signed in."); } catch {} }, 600);
+      });
+      wrap.append(h("div", { class: "authcard" }, h("h1", { class: "brand", id: "npTitle" }, "Set a new password"),
+        h("p", { class: "authsub", style: "margin-bottom:20px" }, `For ${this.user.email}. Use it next time you sign in, on the website and in the app.`), form));
+      document.body.append(wrap); setTimeout(() => pass.focus(), 50);
+    });
+  },
   async token() { const { data } = await this.sb.auth.getSession(); return data.session ? data.session.access_token : null; },
   // Full-screen sign-in / sign-up
-  gate() {
+  gate(firstMsg) {
     return new Promise(resolve => {
       document.getElementById("boot")?.remove();
       let mode = "in"; const vals = { email: "", pass: "" };      // kept across re-renders so nothing typed is lost
@@ -49,7 +93,7 @@ const ACCOUNT = {
               if (error) throw error;
               this.user = data.user; wrap.remove(); resolve();
             } else {
-              const { data, error } = await this.sb.auth.signUp({ email: em, password: pw });
+              const { data, error } = await this.sb.auth.signUp({ email: em, password: pw, options: { emailRedirectTo: this.linkUrl() } });
               if (error) throw error;
               if (data.session) { this.user = data.user; wrap.remove(); resolve(); }
               else { mode = "in"; render(`Check ${em} for a confirmation link, then sign in here.`); }
@@ -69,12 +113,12 @@ const ACCOUNT = {
           form,
           mode === "in" ? h("button", { class: "btn btn--quiet btn--wide", type: "button", style: "margin-top:12px", onclick: async () => {
             const em = email.value.trim(); if (!/^\S+@\S+\.\S+$/.test(em)) return render("Enter your email first, then tap Forgot password.", true);
-            const { error } = await this.sb.auth.resetPasswordForEmail(em);
+            const { error } = await this.sb.auth.resetPasswordForEmail(em, { redirectTo: this.linkUrl() });
             render(error ? "Couldn't send the reset email. Try again." : `A password reset link is on its way to ${em}.`, !!error);
           } }, "Forgot password?") : null));
         setTimeout(() => (msg ? pass : email).focus(), 50);
       };
-      render(); document.body.append(wrap);
+      render(firstMsg || undefined, !!firstMsg); document.body.append(wrap);
     });
   },
   async ensureProfile() {
