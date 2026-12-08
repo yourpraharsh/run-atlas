@@ -1,0 +1,27 @@
+name: Patch 16
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/patch-16.yml"]
+permissions:
+  contents: write
+  actions: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply UX update
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          set -euo pipefail
+          cat .github/upload/p*.txt | tr -d '\n\r ' | base64 -d | gunzip > /tmp/up.tar
+          echo "b34c50ee477a826039c5076b2ad76a041af69f6aec75235812023afeea8e2b7a  /tmp/up.tar" | sha256sum -c -
+          tar -xf /tmp/up.tar
+          bash patches/apply.sh
+          rm -rf patches
+          git rm -rq .github/upload
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Accounts: reset link opens a Set new password screen; expired links explained; email links go to the website"
+          git push
+          gh workflow run build.yml --ref main
